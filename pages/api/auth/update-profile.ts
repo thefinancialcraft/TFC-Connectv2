@@ -191,14 +191,18 @@ export default async function handler(
     // Also update auth metadata if user_name or contact_no changed
     if (user_name !== undefined || contact_no !== undefined) {
       const finalName = updateData.user_name || currentProfile?.user_name;
-      const { error: metadataError } = await supabase.auth.updateUser({
-        data: {
-          display_name: finalName || authUser.user_metadata?.display_name || undefined,
-          user_name: finalName || authUser.user_metadata?.user_name || undefined,
-          phone: contact_no || authUser.user_metadata?.phone || undefined,
-          contact_no: contact_no || authUser.user_metadata?.contact_no || undefined,
-        },
-      });
+      const clientForAuth = supabaseAdmin || supabase;
+      const { error: metadataError } = await clientForAuth.auth.admin.updateUserById(
+        authUser.id,
+        {
+          user_metadata: {
+            display_name: finalName || authUser.user_metadata?.display_name || undefined,
+            user_name: finalName || authUser.user_metadata?.user_name || undefined,
+            phone: contact_no !== undefined ? (contact_no || null) : authUser.user_metadata?.phone || undefined,
+            contact_no: contact_no !== undefined ? (contact_no || null) : authUser.user_metadata?.contact_no || undefined,
+          },
+        }
+      );
 
       if (metadataError) {
         console.error('Metadata update error:', metadataError);
