@@ -133,25 +133,54 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         try {
           const igUser = p.instagram_business_account;
           const assignedUser = accountScope === 'personal' ? userId : null;
-          await metaAdminClient.from('social_integration_credentials').upsert(
-            {
+          const username = igUser.username ? `@${igUser.username}` : `@${(igUser.name || p.name).replace(/\s+/g, '').toLowerCase()}`;
+
+          // Check if already registered
+          let checkQuery = metaAdminClient
+            .from('social_integration_credentials')
+            .select('id')
+            .eq('org_id', orgId)
+            .eq('instagram_business_id', igUser.id);
+
+          if (assignedUser) {
+            checkQuery = checkQuery.eq('user_id', assignedUser);
+          } else {
+            checkQuery = checkQuery.is('user_id', null);
+          }
+
+          const { data: existingCred } = await checkQuery.maybeSingle();
+
+          if (existingCred) {
+            await metaAdminClient
+              .from('social_integration_credentials')
+              .update({
+                page_id: p.id,
+                account_username: username,
+                account_name: igUser.name || p.name,
+                profile_pic_url: igUser.profile_picture_url || null,
+                access_token: p.access_token || finalToken,
+                is_active: true,
+                webhook_subscribed: true,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', existingCred.id);
+          } else {
+            await metaAdminClient.from('social_integration_credentials').insert({
               org_id: orgId,
               user_id: assignedUser,
               account_scope: accountScope,
               platform: 'instagram',
               instagram_business_id: igUser.id,
               page_id: p.id,
-              account_username: igUser.username ? `@${igUser.username}` : `@${(igUser.name || p.name).replace(/\s+/g, '').toLowerCase()}`,
+              account_username: username,
               account_name: igUser.name || p.name,
               profile_pic_url: igUser.profile_picture_url || null,
               access_token: p.access_token || finalToken,
               is_active: true,
               webhook_subscribed: true,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'org_id,account_scope,instagram_business_id,user_id' }
-          );
-          console.log(`[MetaCallback] Synced Instagram Business account: ${igUser.id} for org: ${orgId}`);
+            });
+          }
+          console.log(`[MetaCallback] Synced Instagram Business account: ${igUser.id} (${username}) for org: ${orgId}`);
         } catch (igSyncErr) {
           console.error('[MetaCallback] Failed syncing Instagram account to social_integration_credentials:', igSyncErr);
         }
