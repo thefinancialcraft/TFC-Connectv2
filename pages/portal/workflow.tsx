@@ -179,6 +179,54 @@ export default function WorkflowPage() {
             </div>
           </div>
 
+          {/* Instagram DM Integration Card */}
+          <div className="bg-white rounded-xl border border-gray-200 hover:border-[#E1306C] p-5 transition-colors flex flex-col justify-between group">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="w-9 h-9 rounded-lg bg-[#E1306C]/10 text-[#E1306C] flex items-center justify-center text-base">
+                  <i className="fi flex fi-brands-instagram"></i>
+                </div>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Active
+                </span>
+              </div>
+
+              <h2 className="text-base font-bold text-gray-900 group-hover:text-[#E1306C] transition-colors">
+                Instagram DM Inbox
+              </h2>
+              <p className="text-[11px] text-[#E1306C] font-semibold uppercase tracking-wider">
+                Direct Messaging &amp; Lead Conversion
+              </p>
+
+              <p className="text-xs text-gray-500 mt-2 leading-relaxed">
+                Connect official Organization Instagram or personal agent accounts. Chat live with customers directly from CRM and convert DMs into leads with 1-click.
+              </p>
+
+              <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-gray-100">
+                <span className="px-2 py-0.5 rounded bg-gray-50 text-gray-600 border border-gray-200 text-[10px] font-medium">
+                  Real-Time Chat
+                </span>
+                <span className="px-2 py-0.5 rounded bg-gray-50 text-gray-600 border border-gray-200 text-[10px] font-medium">
+                  Org &amp; Personal Scope
+                </span>
+                <span className="px-2 py-0.5 rounded bg-gray-50 text-gray-600 border border-gray-200 text-[10px] font-medium">
+                  1-Click Add as Customer
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-gray-100">
+              <button
+                onClick={() => router.push("/workflow/instagram-dm")}
+                className="w-full py-2 px-3 rounded-lg bg-gradient-to-r from-[#E1306C] to-[#C13584] hover:opacity-95 text-white text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <span>Connect &amp; Manage Instagram DM</span>
+                <i className="fi flex fi-rr-arrow-right text-[10px]"></i>
+              </button>
+            </div>
+          </div>
+
           {/* Placeholder for Future Workflow: Call Cadence */}
           <div className="bg-gray-50/50 rounded-xl border border-dashed border-gray-200 p-5 flex flex-col justify-between opacity-70">
             <div>

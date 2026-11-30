@@ -34,8 +34,44 @@ const Sidebar = memo(function Sidebar({
 }: SidebarProps) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  
-  // Initialize with cached user data for ghost loading immediately
+  const [hasInstagramDM, setHasInstagramDM] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('tfc_has_instagram_dm') === 'true';
+  });
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Check if current user / org has connected Instagram DM accounts
+  useEffect(() => {
+    if (!mounted) return;
+    const checkDMStatus = async () => {
+      try {
+        const session = (await supabase.auth.getSession()).data.session;
+        if (!session) return;
+        const res = await fetch('/api/dm/accounts', {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const isConnected = Boolean(data.hasConnectedAccount);
+          setHasInstagramDM(isConnected);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('tfc_has_instagram_dm', isConnected ? 'true' : 'false');
+          }
+        }
+      } catch (err) {
+        // silent catch
+      }
+    };
+
+    checkDMStatus();
+    window.addEventListener('dm_accounts_updated', checkDMStatus);
+    return () => {
+      window.removeEventListener('dm_accounts_updated', checkDMStatus);
+    };
+  }, [mounted]);
   const [cachedUser] = useState<SidebarProps['user']>(() => {
     if (typeof window === 'undefined') return undefined;
     const cached = getStoredUserData();
@@ -154,6 +190,11 @@ const Sidebar = memo(function Sidebar({
         return isClientCEO || isDeveloper || isInternalAdmin;
       }
 
+      // Special Visibility for Instagram DM: Dynamically shown when account is connected
+      if (item.path === '/instagram-dm') {
+        return Boolean(hasInstagramDM);
+      }
+
       // 1. Admin/Super Admin check
       if (item.adminOnly && !isAdminState) return false;
 
@@ -184,7 +225,7 @@ const Sidebar = memo(function Sidebar({
     });
 
     return filtered;
-  }, [isAdmin, user, cachedUser, mounted, userRole, isSuperAdmin]);
+  }, [isAdmin, user, cachedUser, mounted, userRole, isSuperAdmin, hasInstagramDM]);
 
   // Effect to sync calculated nav items back to cache
   useEffect(() => {

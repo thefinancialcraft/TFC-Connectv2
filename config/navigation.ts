@@ -26,6 +26,12 @@ export const NAV_ITEMS: NavItemType[] = [
     adminOnly: false,
   },
   {
+    name: "Instagram DM",
+    path: "/instagram-dm",
+    icon: "fi-brands-instagram",
+    adminOnly: false,
+  },
+  {
     name: "Campaign",
     path: "/campaign",
     icon: "fi-rr-bullhorn",
