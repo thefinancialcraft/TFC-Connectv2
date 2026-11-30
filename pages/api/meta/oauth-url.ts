@@ -103,10 +103,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     });
   }
 
+  const returnTo = typeof req.query.return_to === 'string' ? req.query.return_to : '/workflow/meta-ads';
+  const accountScope = typeof req.query.scope === 'string' ? req.query.scope : 'organization';
+
   const statePayload = Buffer.from(
     JSON.stringify({
       orgId: auth.organizationId,
       userId: auth.userId,
+      returnTo,
+      accountScope,
       ts: Date.now(),
     })
   ).toString('base64url');
@@ -120,6 +125,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     'leads_retrieval',
     'ads_read',
     'business_management',
+    'pages_messaging',
+    'instagram_basic',
+    'instagram_manage_messages',
   ].join(',');
 
   const oauthUrl =

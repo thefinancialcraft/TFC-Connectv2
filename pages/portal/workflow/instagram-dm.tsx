@@ -48,7 +48,7 @@ export default function InstagramDMWorkflowPage() {
       const session = (await supabase.auth.getSession()).data.session;
       if (!session) throw new Error('Not authenticated');
 
-      const res = await fetch('/api/meta/oauth-url', {
+      const res = await fetch(`/api/meta/oauth-url?return_to=/workflow/instagram-dm&scope=${scope}`, {
         headers: {
           Authorization: `Bearer ${session.access_token}`,
         },
@@ -122,6 +122,15 @@ export default function InstagramDMWorkflowPage() {
         return;
       }
       fetchAccounts();
+
+      if (router.query.connected === '1') {
+        setBannerMessage({ type: 'success', text: 'Instagram account connected via Meta Login successfully!' });
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('dm_accounts_updated'));
+        }
+      } else if (router.query.error) {
+        setBannerMessage({ type: 'error', text: String(router.query.error) });
+      }
     }
   }, [mounted, authLoading, user, router, fetchAccounts]);
 

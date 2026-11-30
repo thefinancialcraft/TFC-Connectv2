@@ -31,9 +31,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const decodedState = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
     const { orgId, userId } = decodedState;
+    const returnTo = typeof decodedState.returnTo === 'string' ? decodedState.returnTo : '/workflow/meta-ads';
+    const accountScope = typeof decodedState.accountScope === 'string' ? decodedState.accountScope : 'organization';
 
     if (!orgId) {
-      return res.redirect('/workflow/meta-ads?error=Missing+organization+context');
+      return res.redirect(`${returnTo}?error=Missing+organization+context`);
     }
 
     let appId = (process.env.META_APP_ID || process.env.NEXT_PUBLIC_META_APP_ID || '').trim();
@@ -100,7 +102,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const [meRes, pagesRes, adAccountsRes] = await Promise.all([
       fetch(`${META_GRAPH_BASE_URL}/me?fields=id,name,email&access_token=${encodeURIComponent(finalToken)}`),
       fetch(
-        `${META_GRAPH_BASE_URL}/me/accounts?fields=id,name,access_token,category,tasks&limit=100&access_token=${encodeURIComponent(
+        `${META_GRAPH_BASE_URL}/me/accounts?fields=id,name,access_token,category,tasks,instagram_business_account{id,username,name,profile_picture_url}&limit=100&access_token=${encodeURIComponent(
           finalToken
         )}`
       ),
@@ -115,14 +117,46 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const pagesData = await pagesRes.json();
     const adAccountsData = await adAccountsRes.json();
 
-    const connectedPages = Array.isArray(pagesData?.data)
-      ? pagesData.data.map((p: any) => ({
-          page_id: p.id,
-          page_name: p.name,
-          category: p.category || 'Page',
-          page_access_token: p.access_token,
-        }))
-      : [];
+    const rawPages = Array.isArray(pagesData?.data) ? pagesData.data : [];
+
+    const connectedPages = rawPages.map((p: any) => ({
+      page_id: p.id,
+      page_name: p.name,
+      category: p.category || 'Page',
+      page_access_token: p.access_token,
+      instagram_business_account: p.instagram_business_account || null,
+    }));
+
+    // Auto-save Instagram accounts to social_integration_credentials
+    for (const p of rawPages) {
+      if (p.instagram_business_account?.id) {
+        try {
+          const igUser = p.instagram_business_account;
+          const assignedUser = accountScope === 'personal' ? userId : null;
+          await metaAdminClient.from('social_integration_credentials').upsert(
+            {
+              org_id: orgId,
+              user_id: assignedUser,
+              account_scope: accountScope,
+              platform: 'instagram',
+              instagram_business_id: igUser.id,
+              page_id: p.id,
+              account_username: igUser.username ? `@${igUser.username}` : `@${(igUser.name || p.name).replace(/\s+/g, '').toLowerCase()}`,
+              account_name: igUser.name || p.name,
+              profile_pic_url: igUser.profile_picture_url || null,
+              access_token: p.access_token || finalToken,
+              is_active: true,
+              webhook_subscribed: true,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'org_id,account_scope,instagram_business_id,user_id' }
+          );
+          console.log(`[MetaCallback] Synced Instagram Business account: ${igUser.id} for org: ${orgId}`);
+        } catch (igSyncErr) {
+          console.error('[MetaCallback] Failed syncing Instagram account to social_integration_credentials:', igSyncErr);
+        }
+      }
+    }
 
     const adAccounts = Array.isArray(adAccountsData?.data)
       ? adAccountsData.data.map((a: any) => ({
@@ -153,11 +187,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       { onConflict: 'organization_id' }
     );
 
-    return res.redirect('/workflow/meta-ads?connected=1');
+    return res.redirect(`${returnTo}?connected=1`);
   } catch (err: any) {
     console.error('[MetaCallback] Error completing OAuth:', err);
     const msg = encodeURIComponent(err?.message || 'Failed to connect Meta account');
-    return res.redirect(`/workflow/meta-ads?error=${msg}`);
+    return res.redirect(`/workflow/instagram-dm?error=${msg}`);
   }
 }
 
