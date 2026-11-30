@@ -29,6 +29,7 @@ export default function InstagramDMWorkflowPage() {
   const [loading, setLoading] = useState(true);
   const [accounts, setAccounts] = useState<SocialAccount[]>([]);
   const [bannerMessage, setBannerMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [disconnectingId, setDisconnectingId] = useState<string | null>(null);
 
   // Modal State
   const [showConnectModal, setShowConnectModal] = useState(false);
@@ -190,6 +191,7 @@ export default function InstagramDMWorkflowPage() {
     if (!confirm(`Are you sure you want to disconnect ${name}?`)) return;
 
     try {
+      setDisconnectingId(id);
       const session = (await supabase.auth.getSession()).data.session;
       if (!session) return;
 
@@ -207,7 +209,7 @@ export default function InstagramDMWorkflowPage() {
         throw new Error(data.error || 'Failed to disconnect');
       }
 
-      setBannerMessage({ type: 'success', text: 'Account disconnected successfully.' });
+      setBannerMessage({ type: 'success', text: `Account ${name} disconnected successfully.` });
       await fetchAccounts();
 
       if (typeof window !== 'undefined') {
@@ -215,6 +217,8 @@ export default function InstagramDMWorkflowPage() {
       }
     } catch (err: any) {
       setBannerMessage({ type: 'error', text: err.message || 'Error disconnecting' });
+    } finally {
+      setDisconnectingId(null);
     }
   };
 
@@ -414,17 +418,23 @@ export default function InstagramDMWorkflowPage() {
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => router.push('/instagram-dm')}
-                      className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 text-xs font-medium flex items-center gap-1 shadow-2xs"
+                      className="px-3 py-1.5 rounded-xl bg-white border border-[#E2E8F0] hover:bg-gray-50 text-[#263238] text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-colors"
                     >
                       <i className="fi flex fi-rr-comment-alt text-[10px]"></i>
                       <span>Chat</span>
                     </button>
                     <button
                       onClick={() => handleDisconnect(acc.id, acc.account_username || 'Account')}
-                      className="p-1.5 rounded-lg hover:bg-rose-50 text-gray-400 hover:text-rose-600 transition-colors"
+                      disabled={disconnectingId === acc.id}
+                      className="px-2.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-600 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs disabled:opacity-50"
                       title="Disconnect Account"
                     >
-                      <i className="fi flex fi-rr-trash text-xs"></i>
+                      {disconnectingId === acc.id ? (
+                        <div className="w-3 h-3 border-2 border-rose-600 border-t-transparent rounded-full animate-spin"></div>
+                      ) : (
+                        <i className="fi flex fi-rr-cross-circle text-[11px]"></i>
+                      )}
+                      <span>Disconnect</span>
                     </button>
                   </div>
                 </div>

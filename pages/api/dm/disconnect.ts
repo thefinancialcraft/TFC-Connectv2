@@ -16,11 +16,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     // Delete or deactivate
-    const { error } = await metaAdminClient
+    let query = metaAdminClient
       .from('social_integration_credentials')
       .delete()
-      .eq('id', credential_id)
-      .eq('org_id', auth.organizationId);
+      .eq('id', credential_id);
+
+    if (!auth.isLevel1) {
+      query = query.eq('org_id', auth.organizationId);
+    }
+
+    const { error } = await query;
 
     if (error) {
       console.error('Failed to disconnect credential:', error);
