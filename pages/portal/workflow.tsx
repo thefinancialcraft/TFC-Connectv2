@@ -227,6 +227,54 @@ export default function WorkflowPage() {
             </div>
           </div>
 
+          {/* Google Forms / Sheets Sync Workflow Card */}
+          <div className="bg-white rounded-xl border border-gray-200 hover:border-[#0F9D58] p-5 transition-colors flex flex-col justify-between group">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="w-9 h-9 rounded-lg bg-[#0F9D58]/10 text-[#0F9D58] flex items-center justify-center text-base">
+                  <i className="fi flex fi-rr-form"></i>
+                </div>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Active
+                </span>
+              </div>
+
+              <h2 className="text-base font-bold text-gray-900 group-hover:text-[#0F9D58] transition-colors">
+                Google Forms &amp; Sheets Sync
+              </h2>
+              <p className="text-[11px] text-[#0F9D58] font-semibold uppercase tracking-wider">
+                Apps Script Real-Time Ingestion
+              </p>
+
+              <p className="text-xs text-gray-500 mt-2 leading-relaxed">
+                Connect multiple Google Forms or Sheets to different campaigns. Auto-capture leads with custom name, phone, and expiry date conditions.
+              </p>
+
+              <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-gray-100">
+                <span className="px-2 py-0.5 rounded bg-gray-50 text-gray-600 border border-gray-200 text-[10px] font-medium">
+                  Multi-Form Routing
+                </span>
+                <span className="px-2 py-0.5 rounded bg-gray-50 text-gray-600 border border-gray-200 text-[10px] font-medium">
+                  Expiry Date Rules
+                </span>
+                <span className="px-2 py-0.5 rounded bg-gray-50 text-gray-600 border border-gray-200 text-[10px] font-medium">
+                  1-Click Apps Script
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-gray-100">
+              <button
+                onClick={() => router.push("/workflow/google-forms")}
+                className="w-full py-2 px-3 rounded-lg bg-[#0F9D58] hover:bg-[#0b8043] text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <span>Connect &amp; Manage Google Forms</span>
+                <i className="fi flex fi-rr-arrow-right text-[10px]"></i>
+              </button>
+            </div>
+          </div>
+
           {/* Placeholder for Future Workflow: Call Cadence */}
           <div className="bg-gray-50/50 rounded-xl border border-dashed border-gray-200 p-5 flex flex-col justify-between opacity-70">
             <div>
