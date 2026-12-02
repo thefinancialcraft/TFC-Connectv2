@@ -41,7 +41,9 @@ export default function GoogleFormsWorkflowPage() {
 
   const [loading, setLoading] = useState(true);
   const [workflows, setWorkflows] = useState<GoogleFormWorkflow[]>([]);
-  const [campaigns, setCampaigns] = useState<Array<{ id: string; name: string }>>([]);
+  const [campaigns, setCampaigns] = useState<
+    Array<{ id: string; name: string; status?: string; organization_id?: string; company_name?: string | null }>
+  >([]);
   const [agents, setAgents] = useState<Array<{ user_id: string; user_name: string }>>([]);
   const [bannerMessage, setBannerMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -87,7 +89,7 @@ export default function GoogleFormsWorkflowPage() {
     return { isLevel1, isLevel2 };
   }, [user]);
 
-  // Fetch Workflows
+  // Fetch Workflows, Campaigns & Agents (server-side via admin client to avoid RLS / org_id issues)
   const fetchWorkflows = useCallback(async () => {
     try {
       setLoading(true);
@@ -101,6 +103,16 @@ export default function GoogleFormsWorkflowPage() {
       if (res.ok) {
         const data = await res.json();
         setWorkflows(data.workflows || []);
+
+        if (Array.isArray(data.campaigns) && data.campaigns.length > 0) {
+          setCampaigns(data.campaigns);
+          setSelectedCampaignId((prev) =>
+            data.campaigns.some((c: any) => c.id === prev) ? prev : data.campaigns[0].id
+          );
+        }
+        if (Array.isArray(data.agents) && data.agents.length > 0) {
+          setAgents(data.agents);
+        }
       }
     } catch (err) {
       console.error('Error loading workflows:', err);
@@ -109,48 +121,57 @@ export default function GoogleFormsWorkflowPage() {
     }
   }, []);
 
-  // Fetch Campaigns & Agents
+  // Client-side Fallback for Campaigns & Agents (supports both org users and Level 1 admins)
   const fetchMetaDropdowns = useCallback(async () => {
-    if (!user?.organization_id) return;
+    if (!user) return;
+    const isGlobalAdmin = levelInfo.isLevel1 || !user.isClient;
+    if (!isGlobalAdmin && !user.organization_id) return;
+
     try {
-      const [cmpRes, profRes] = await Promise.all([
-        supabase
-          .from('campaigns')
-          .select('id, name, status')
-          .eq('organization_id', user.organization_id)
-          .ilike('status', 'active')
-          .order('name', { ascending: true }),
-        supabase
-          .from('user_profiles')
-          .select('user_id, user_name')
-          .eq('organization_id', user.organization_id)
-          .order('user_name', { ascending: true }),
-      ]);
+      let cmpQuery = supabase
+        .from('campaigns')
+        .select('id, name, status, organization_id')
+        .ilike('status', 'active')
+        .order('name', { ascending: true });
+
+      let profQuery = supabase
+        .from('user_profiles')
+        .select('user_id, user_name')
+        .order('user_name', { ascending: true });
+
+      if (!isGlobalAdmin && user.organization_id) {
+        cmpQuery = cmpQuery.eq('organization_id', user.organization_id);
+        profQuery = profQuery.eq('organization_id', user.organization_id);
+      }
+
+      const [cmpRes, profRes] = await Promise.all([cmpQuery, profQuery]);
 
       let campaignData = cmpRes.data || [];
-      // Fallback: If no campaigns strictly with status 'active', fetch all campaigns for this org
       if (campaignData.length === 0) {
-        const { data: allCamps } = await supabase
+        let allQuery = supabase
           .from('campaigns')
-          .select('id, name, status')
-          .eq('organization_id', user.organization_id)
+          .select('id, name, status, organization_id')
           .order('name', { ascending: true });
+        if (!isGlobalAdmin && user.organization_id) {
+          allQuery = allQuery.eq('organization_id', user.organization_id);
+        }
+        const { data: allCamps } = await allQuery;
         if (allCamps && allCamps.length > 0) {
           campaignData = allCamps;
         }
       }
 
-      setCampaigns(campaignData);
       if (campaignData.length > 0) {
-        setSelectedCampaignId((prev) => (campaignData.some((c) => c.id === prev) ? prev : campaignData[0].id));
+        setCampaigns((prev) => (prev.length > 0 ? prev : campaignData));
+        setSelectedCampaignId((prev) => (prev ? prev : campaignData[0].id));
       }
-      if (profRes.data) {
-        setAgents(profRes.data);
+      if (profRes.data && profRes.data.length > 0) {
+        setAgents((prev) => (prev.length > 0 ? prev : profRes.data!));
       }
     } catch (err) {
       console.error('Error fetching dropdowns:', err);
     }
-  }, [user?.organization_id]);
+  }, [user, levelInfo.isLevel1]);
 
   useEffect(() => {
     if (mounted && !authLoading) {
@@ -415,6 +436,10 @@ function setupFormTrigger() {
           <button
             onClick={() => {
               setModalError(null);
+              if (campaigns.length === 0) {
+                fetchWorkflows();
+                fetchMetaDropdowns();
+              }
               setShowCreateModal(true);
             }}
             className="px-4 py-2 rounded-xl bg-[#0F9D58] hover:bg-[#0b8043] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
@@ -487,6 +512,10 @@ function setupFormTrigger() {
               <button
                 onClick={() => {
                   setModalError(null);
+                  if (campaigns.length === 0) {
+                    fetchWorkflows();
+                    fetchMetaDropdowns();
+                  }
                   setShowCreateModal(true);
                 }}
                 className="mt-2 px-4 py-2 rounded-xl bg-[#0F9D58] hover:bg-[#0b8043] text-white text-xs font-semibold inline-flex items-center gap-1.5"
@@ -656,10 +685,16 @@ function setupFormTrigger() {
                   onChange={(e) => setSelectedCampaignId(e.target.value)}
                   className="w-full text-xs p-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8F9FA] text-[#263238] focus:bg-white focus:outline-none focus:border-[#0F9D58] transition-colors"
                 >
-                  <option value="">-- Select Active Campaign --</option>
+                  <option value="">
+                    {loading && campaigns.length === 0
+                      ? 'Loading active campaigns...'
+                      : campaigns.length === 0
+                      ? 'No active campaigns found'
+                      : '-- Select Active Campaign --'}
+                  </option>
                   {campaigns.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {levelInfo.isLevel1 && c.company_name ? `${c.name} (${c.company_name})` : c.name}
                     </option>
                   ))}
                 </select>
