@@ -293,7 +293,8 @@ export default function GoogleFormsWorkflowPage() {
   const generatedScriptCode = useMemo(() => {
     if (!selectedWorkflowForScript) return '';
     const wf = selectedWorkflowForScript;
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.rynxly.in';
+    const isLocal = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    const origin = isLocal ? 'https://www.rynxly.in' : (typeof window !== 'undefined' ? window.location.origin : 'https://www.rynxly.in');
     const webhookUrl = `${origin}/api/workflow/google-form/webhook`;
 
     return `/**
@@ -304,10 +305,31 @@ export default function GoogleFormsWorkflowPage() {
 
 function onFormSubmit(e) {
   var webhookUrl = "${webhookUrl}";
+  var formData = {};
+
+  if (e) {
+    if (e.namedValues) {
+      // 1. When script is added inside Google Sheet
+      for (var key in e.namedValues) {
+        var val = e.namedValues[key];
+        formData[key] = (Array.isArray(val) && val.length > 0) ? val[0] : val;
+      }
+    } else if (e.response && typeof e.response.getItemResponses === 'function') {
+      // 2. When script is added inside Google Form directly
+      var itemResponses = e.response.getItemResponses();
+      for (var i = 0; i < itemResponses.length; i++) {
+        var itemResponse = itemResponses[i];
+        formData[itemResponse.getItem().getTitle()] = itemResponse.getResponse();
+      }
+    } else if (e.values && Array.isArray(e.values)) {
+      formData["Row Values"] = e.values.join(", ");
+    }
+  }
+
   var payload = {
     workflow_id: "${wf.id}",
     token: "${wf.webhook_token}",
-    form_data: e ? e.namedValues : {}
+    form_data: formData
   };
 
   var options = {
@@ -319,7 +341,9 @@ function onFormSubmit(e) {
 
   try {
     var response = UrlFetchApp.fetch(webhookUrl, options);
-    Logger.log("CRM Response: " + response.getContentText());
+    var code = response.getResponseCode();
+    var body = response.getContentText();
+    Logger.log("CRM Response (" + code + "): " + body);
   } catch (err) {
     Logger.log("Error sending to CRM: " + err.toString());
   }

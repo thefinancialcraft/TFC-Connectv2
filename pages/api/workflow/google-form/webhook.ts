@@ -37,20 +37,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: 'This workflow is currently paused' });
     }
 
-    // 3. Extract mapped fields
+    // 3. Extract mapped fields with smart case-insensitive & array unpacking
     const mapping = workflow.field_mapping || {};
     const nameKey = mapping.name_field || 'Full Name';
     const phoneKey = mapping.phone_field || 'Phone Number';
     const emailKey = mapping.email_field || 'Email Address';
 
-    let leadName = formData[nameKey] || formData['Name'] || formData['Full Name'] || 'Google Form Lead';
-    let leadPhone = formData[phoneKey] || formData['Phone'] || formData['Phone Number'] || formData['Mobile'] || '';
-    let leadEmail = formData[emailKey] || formData['Email'] || formData['Email Address'] || '';
+    const findValue = (targetKey: string, fallbacks: string[] = []): string => {
+      const allTargets = [targetKey, ...fallbacks].map((k) => k.trim().toLowerCase());
+      for (const [k, v] of Object.entries(formData)) {
+        if (allTargets.includes(k.trim().toLowerCase())) {
+          const raw = Array.isArray(v) ? v[0] : v;
+          return raw !== null && raw !== undefined ? String(raw).trim() : '';
+        }
+      }
+      return '';
+    };
 
-    // If stringified or nested, handle cleanly
-    if (typeof leadName !== 'string') leadName = String(leadName || 'Lead');
-    if (typeof leadPhone !== 'string') leadPhone = String(leadPhone || '');
-    if (typeof leadEmail !== 'string') leadEmail = String(leadEmail || '');
+    let leadName = findValue(nameKey, ['Name', 'Full Name', 'Customer Name', 'Your Name', 'Candidate Name']) || 'Google Form Lead';
+    let leadPhone = findValue(phoneKey, ['Phone', 'Phone Number', 'Mobile', 'Mobile Number', 'WhatsApp Number', 'Contact Number']);
+    let leadEmail = findValue(emailKey, ['Email', 'Email Address', 'Email ID']);
 
     // Normalize phone number (digits only)
     const cleanPhone = leadPhone.replace(/[^0-9]/g, '');
@@ -96,22 +102,43 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       nextCursor = (idx + 1) % workflow.round_robin_agents.length;
     }
 
-    // 6. Gather remaining fields for remarks
+    // 6. Gather fields for customer_details JSON and notes
+    const extraDetails: Record<string, any> = {
+      SOURCE: 'Google Form',
+      SOURCE_NAME: workflow.source_name,
+    };
+    if (leadEmail) extraDetails['EMAIL'] = leadEmail;
+
     const otherDetails: string[] = [];
     if (leadEmail) otherDetails.push(`Email: ${leadEmail}`);
+
     for (const [key, val] of Object.entries(formData)) {
       if (
-        key !== nameKey &&
-        key !== phoneKey &&
-        key !== emailKey &&
         key !== 'workflow_id' &&
         key !== 'token' &&
-        val
+        val !== undefined &&
+        val !== null &&
+        val !== ''
       ) {
-        otherDetails.push(`${key}: ${val}`);
+        const valStr = Array.isArray(val) ? val.join(', ') : String(val);
+        extraDetails[key] = valStr;
+        if (
+          key.toLowerCase() !== nameKey.toLowerCase() &&
+          key.toLowerCase() !== phoneKey.toLowerCase() &&
+          key.toLowerCase() !== emailKey.toLowerCase()
+        ) {
+          otherDetails.push(`${key}: ${valStr}`);
+        }
       }
     }
-    const remarks = otherDetails.length > 0 ? otherDetails.join(' | ') : 'Synced via Google Form Workflow';
+
+    const remarks = otherDetails.length > 0 ? otherDetails.join(' | ') : `Synced via Google Form: ${workflow.source_name}`;
+    const customerDetailsJson = JSON.stringify({
+      history: {
+        'details-1': extraDetails,
+      },
+      active_details: 'details-1',
+    });
 
     const leadId = `LEAD-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
@@ -126,11 +153,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         organization_id: workflow.org_id,
         campaign_id: workflow.campaign_id,
         assigned_to: assignedAgentId,
-        source: 'Google Form',
-        source_name: workflow.source_name,
         expiry_date: expiryDate,
-        remarks,
-        status: 'new',
+        customer_details: customerDetailsJson,
+        notes: remarks,
+        status: 'active',
         created_at: new Date().toISOString(),
       })
       .select('id, lead_id, customer_name, campaign_id')
