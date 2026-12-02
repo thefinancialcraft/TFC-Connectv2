@@ -298,7 +298,7 @@ export default function GoogleFormsWorkflowPage() {
     const webhookUrl = `${origin}/api/workflow/google-form/webhook`;
 
     return `/**
- * Google Apps Script for Auto-Syncing Form Leads to CRM
+ * Direct Google Form Apps Script for Auto-Syncing Leads to CRM
  * Workflow: ${wf.workflow_name}
  * Target Campaign: ${wf.campaign?.name || wf.campaign_id}
  */
@@ -307,22 +307,28 @@ function onFormSubmit(e) {
   var webhookUrl = "${webhookUrl}";
   var formData = {};
 
-  if (e) {
-    if (e.namedValues) {
-      // 1. When script is added inside Google Sheet
-      for (var key in e.namedValues) {
-        var val = e.namedValues[key];
-        formData[key] = (Array.isArray(val) && val.length > 0) ? val[0] : val;
+  if (e && e.response && typeof e.response.getItemResponses === 'function') {
+    // 1. Direct Google Form submission (Recommended)
+    var itemResponses = e.response.getItemResponses();
+    for (var i = 0; i < itemResponses.length; i++) {
+      var itemResponse = itemResponses[i];
+      var title = itemResponse.getItem().getTitle();
+      var answer = itemResponse.getResponse();
+      formData[title] = Array.isArray(answer) ? answer.join(", ") : answer;
+    }
+
+    // Capture built-in "Collect email addresses" field if enabled
+    try {
+      var respondentEmail = e.response.getRespondentEmail();
+      if (respondentEmail && !formData["Email Address"] && !formData["Email"]) {
+        formData["Email Address"] = respondentEmail;
       }
-    } else if (e.response && typeof e.response.getItemResponses === 'function') {
-      // 2. When script is added inside Google Form directly
-      var itemResponses = e.response.getItemResponses();
-      for (var i = 0; i < itemResponses.length; i++) {
-        var itemResponse = itemResponses[i];
-        formData[itemResponse.getItem().getTitle()] = itemResponse.getResponse();
-      }
-    } else if (e.values && Array.isArray(e.values)) {
-      formData["Row Values"] = e.values.join(", ");
+    } catch (emailErr) {}
+  } else if (e && e.namedValues) {
+    // 2. Linked Google Sheet submission fallback
+    for (var key in e.namedValues) {
+      var val = e.namedValues[key];
+      formData[key] = (Array.isArray(val) && val.length > 0) ? val[0] : val;
     }
   }
 
@@ -341,12 +347,23 @@ function onFormSubmit(e) {
 
   try {
     var response = UrlFetchApp.fetch(webhookUrl, options);
-    var code = response.getResponseCode();
-    var body = response.getContentText();
-    Logger.log("CRM Response (" + code + "): " + body);
+    Logger.log("CRM Response (" + response.getResponseCode() + "): " + response.getContentText());
   } catch (err) {
     Logger.log("Error sending to CRM: " + err.toString());
   }
+}
+
+// Run this function ONCE to auto-create the Google Form trigger
+function setupFormTrigger() {
+  var form = FormApp.getActiveForm();
+  var triggers = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'onFormSubmit') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  ScriptApp.newTrigger('onFormSubmit').forForm(form).onFormSubmit().create();
+  Logger.log("Trigger created successfully for form: " + form.getTitle());
 }`;
   }, [selectedWorkflowForScript]);
 
@@ -868,12 +885,12 @@ function onFormSubmit(e) {
             <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 text-xs text-emerald-900 space-y-1">
               <p className="font-bold flex items-center gap-1.5">
                 <i className="fi flex fi-rr-info text-xs"></i>
-                <span>How to use this code in Google Sheets:</span>
+                <span>How to use this code directly in Google Form:</span>
               </p>
               <ol className="list-decimal list-inside text-[11px] space-y-0.5 text-emerald-800">
-                <li>Open your linked Google Sheet &rarr; Click <strong>Extensions &gt; Apps Script</strong>.</li>
+                <li>Open your Google Form &rarr; Click <strong>More (⋮) &gt; Apps Script</strong> (or Script editor).</li>
                 <li>Paste the code below &amp; Click <strong>Save (Ctrl+S)</strong>.</li>
-                <li>Click <strong>Triggers (Clock icon)</strong> &rarr; Add Trigger &rarr; Choose <strong>&quot;On form submit&quot;</strong>.</li>
+                <li>Select <strong>setupFormTrigger</strong> from the top dropdown &amp; click <strong>Run</strong> (Allow permissions) — Done!</li>
               </ol>
             </div>
 
