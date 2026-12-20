@@ -103,6 +103,7 @@ export default function CallingPage() {
     const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
     const [selectedScheduleDate, setSelectedScheduleDate] = useState<Date | null>(new Date());
     const [managedByInfo, setManagedByInfo] = useState<{name: string, empId: string} | null>(null);
+    const [assignedAgentInfo, setAssignedAgentInfo] = useState<{name: string, empId: string} | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -1392,9 +1393,71 @@ export default function CallingPage() {
         }
     };
 
-    const primaryDispositions = (isAccessDeniedManual && customer?.disposition !== 'Not Contactable') 
-        ? ["Call Back", "Deal Done"] 
+    const isRestrictedCallbackOnly = Boolean(
+        isAccessDeniedManual && customer?.disposition !== 'Not Contactable'
+    );
+
+    const primaryDispositions = isRestrictedCallbackOnly
+        ? ["Call Back"]
         : Object.keys(dispositionHierarchy);
+
+    useEffect(() => {
+        let cancelled = false;
+        const assignedId = customer?.assigned_to ? String(customer.assigned_to) : null;
+
+        if (!isRestrictedCallbackOnly || !assignedId) {
+            setAssignedAgentInfo(null);
+            return;
+        }
+
+        const campUser = (campaign?.users || []).find(
+            (u: { user_id?: string; id?: string; name?: string; user_name?: string; employee_id?: string }) =>
+                String(u.user_id || u.id) === assignedId
+        );
+        if (campUser) {
+            const name = campUser.name || campUser.user_name || "Unknown Agent";
+            const empId = campUser.employee_id || "";
+            setAssignedAgentInfo({ name, empId });
+            if (empId) return;
+        }
+
+        const resolveAssignedAgent = async () => {
+            try {
+                const { data: rows } = await supabase
+                    .from('user_profiles')
+                    .select('user_name, employee_id')
+                    .eq('user_id', assignedId)
+                    .limit(1);
+
+                let profile = rows?.[0];
+                if (!profile) {
+                    const { data: byIdRows } = await supabase
+                        .from('user_profiles')
+                        .select('user_name, employee_id')
+                        .eq('id', assignedId)
+                        .limit(1);
+                    profile = byIdRows?.[0];
+                }
+
+                if (!cancelled && profile) {
+                    setAssignedAgentInfo({
+                        name: profile.user_name || campUser?.name || "Unknown Agent",
+                        empId: profile.employee_id || campUser?.employee_id || ""
+                    });
+                } else if (!cancelled && !campUser) {
+                    setAssignedAgentInfo({
+                        name: "Assigned Agent",
+                        empId: assignedId.slice(0, 8).toUpperCase()
+                    });
+                }
+            } catch (err) {
+                console.warn("[AssignedAgent] Failed to resolve profile:", err);
+            }
+        };
+
+        resolveAssignedAgent();
+        return () => { cancelled = true; };
+    }, [customer?.assigned_to, isRestrictedCallbackOnly, campaign?.users]);
 
     const isSmartfloCall = activeCallProviderRef.current === 'smartflo' || Boolean(activeSmartfloRefIdRef.current) || Boolean(smartfloLifecycle);
 
@@ -2220,10 +2283,12 @@ export default function CallingPage() {
             setPostCall(false);
             setLocalCallingStatus(null);
             setIsAccessDeniedManual(false);
+            setAssignedAgentInfo(null);
             setError("");
             
             setLocalCallingStatus(null);
             setIsAccessDeniedManual(false);
+            setAssignedAgentInfo(null);
             setError("");
             
             // Reset assignment ONLY if it wasn't triggered intentionally (safety)
@@ -3127,13 +3192,29 @@ useEffect(() => {
             const selectedDateTime = new Date(`${callbackDate}T${callbackTime}`);
             const now = new Date();
             if (selectedDateTime < now) {
-                alert("Cannot schedule a call for a past date/time. Please select a future time.");
+                showWarning(
+                    "You cannot schedule a callback for a past date/time. Please select a future time.",
+                    "Invalid Date / Time"
+                );
                 // Reset to current time if past
                 const currentFormattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
                 const currentFormattedTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
                 setCallbackDate(currentFormattedDate);
                 setCallbackTime(currentFormattedTime);
                 return;
+            }
+
+            if (isRestrictedCallbackOnly) {
+                const maxAllowedDateTime = new Date(now);
+                maxAllowedDateTime.setHours(23, 59, 59, 999);
+                maxAllowedDateTime.setDate(maxAllowedDateTime.getDate() + 3);
+                if (selectedDateTime > maxAllowedDateTime) {
+                    showWarning(
+                        "You cannot schedule a callback more than 3 days ahead for a lead assigned to another agent.",
+                        "Callback Limit Exceeded"
+                    );
+                    return;
+                }
             }
 
             // Slot conflict check before saving
@@ -3940,8 +4021,23 @@ Campaign: ${campaign?.name || campaignId}
         now.setHours(0, 0, 0, 0);
 
         if (selectedDate < now) {
-            alert("⚠️ Cannot select a past date.");
+            showWarning(
+                "You cannot select a date before today. Please select today or a future date.",
+                "Invalid Date"
+            );
             return;
+        }
+
+        if (isRestrictedCallbackOnly) {
+            const maxAllowedDate = new Date(now);
+            maxAllowedDate.setDate(maxAllowedDate.getDate() + 3);
+            if (selectedDate > maxAllowedDate) {
+                showWarning(
+                    "You cannot schedule a callback more than 3 days ahead for a lead assigned to another agent.",
+                    "Callback Limit Exceeded"
+                );
+                return;
+            }
         }
 
         const dateStr = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
@@ -4970,7 +5066,49 @@ Campaign: ${campaign?.name || campaignId}
                                     </div>
 
                                     {/* OUTCOME FORM */}
-                                    <div className={`md:col-span-5 bg-white rounded-2xl p-5 border border-slate-200 relative transition-opacity duration-500 h-auto xl:min-h-[800px] flex flex-col ${!postCall ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
+                                    <div className="md:col-span-5 flex flex-col gap-4">
+                                        {isRestrictedCallbackOnly && (
+                                            <div className="bg-amber-50/95 border border-amber-200 rounded-2xl p-4 relative overflow-hidden animate-in fade-in slide-in-from-top-2 duration-300">
+                                                <div className="absolute top-0 right-0 w-20 h-20 bg-amber-100/60 rounded-bl-[2.5rem] pointer-events-none" />
+                                                <div className="relative z-10 flex items-start gap-3">
+                                                    <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+                                                        <i className="fi fi-rr-triangle-warning flex items-center justify-center text-sm leading-none"></i>
+                                                    </div>
+                                                    <div className="flex-1 min-w-0 space-y-1.5">
+                                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                                                                Assigned Lead Notice
+                                                            </span>
+                                                            <span className="px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-900 text-[9.5px] font-bold uppercase tracking-wider">
+                                                                Call Back Only
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-[13px] text-amber-950 leading-relaxed font-medium">
+                                                            {customer?.assigned_to ? (
+                                                                <>
+                                                                    This lead is assigned to{" "}
+                                                                    <span className="font-bold text-slate-900">
+                                                                        {assignedAgentInfo?.name || "Assigned Agent"}
+                                                                    </span>
+                                                                    {assignedAgentInfo?.empId && (
+                                                                        <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md bg-white border border-amber-200 text-[11px] font-mono font-bold text-amber-900">
+                                                                            {assignedAgentInfo.empId}
+                                                                        </span>
+                                                                    )}
+                                                                    . Any callback scheduled for this lead will be scheduled for the assigned agent.
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    This lead is not assigned to you. Any callback scheduled for this lead will be scheduled for the assigned agent.
+                                                                </>
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className={`bg-white rounded-2xl p-5 border border-slate-200 relative transition-opacity duration-500 h-auto xl:min-h-[800px] flex flex-col flex-1 ${!postCall ? 'opacity-40 grayscale pointer-events-none' : 'opacity-100'}`}>
                                         <div className="absolute top-0 right-0 w-24 h-24 bg-purple-50/30 rounded-bl-[3rem] z-0" />
                                          <div className="relative z-10 space-y-6 flex-1 pb-24">
                                             <div className="flex items-center gap-3">
@@ -5039,6 +5177,13 @@ Campaign: ${campaign?.name || campaignId}
                                                             <button
                                                                 key={item}
                                                                 onClick={() => {
+                                                                    if (item === 'Not Contactable' && disposition !== 'Not Contactable') {
+                                                                        showWarning(
+                                                                            "Marking Not Contactable will release lead ownership.",
+                                                                            "Ownership Warning",
+                                                                            3000
+                                                                        );
+                                                                    }
                                                                     setDisposition(item);
                                                                     setSubDisposition(""); 
                                                                     // Auto-set current time + 5m when selecting Call Back
@@ -5300,8 +5445,14 @@ Campaign: ${campaign?.name || campaignId}
                                                                         <div className="grid grid-cols-7 gap-1">
                                                                             {generateCalendarDays().map((d, i) => {
                                                                                 const dateObj = new Date(d.year, d.month, d.day);
-                                                                                const isToday = new Date().toDateString() === dateObj.toDateString();
-                                                                                const isSelected = callbackDate === `${d.year}-${String(d.month + 1).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+                                                                                const todayStart = new Date();
+                                                                                todayStart.setHours(0, 0, 0, 0);
+                                                                                const isPastDate = dateObj < todayStart;
+                                                                                const maxRestrictedDate = new Date(todayStart);
+                                                                                maxRestrictedDate.setDate(maxRestrictedDate.getDate() + 3);
+                                                                                const isBeyondRestrictedLimit = isRestrictedCallbackOnly && dateObj > maxRestrictedDate;
+                                                                                const isToday = todayStart.toDateString() === dateObj.toDateString();
+                                                                                const isSelected = callbackDate === `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
                                                                                 
                                                                                 return (
                                                                                     <button
@@ -5311,11 +5462,13 @@ Campaign: ${campaign?.name || campaignId}
                                                                                         className={`h-7 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center ${
                                                                                             isSelected 
                                                                                             ? 'bg-indigo-600 text-white' 
-                                                                                            : !d.currentMonth 
-                                                                                                ? 'text-slate-300 hover:bg-slate-50' 
-                                                                                                : isToday 
-                                                                                                    ? 'text-indigo-600 bg-indigo-50' 
-                                                                                                    : 'text-slate-600 hover:bg-slate-50'
+                                                                                            : (isPastDate || isBeyondRestrictedLimit)
+                                                                                                ? 'text-slate-300 hover:bg-amber-50 hover:text-amber-500 cursor-not-allowed'
+                                                                                                : !d.currentMonth 
+                                                                                                    ? 'text-slate-300 hover:bg-slate-50' 
+                                                                                                    : isToday 
+                                                                                                        ? 'text-indigo-600 bg-indigo-50' 
+                                                                                                        : 'text-slate-600 hover:bg-slate-50'
                                                                                         }`}
                                                                                     >
                                                                                         {d.day}
@@ -5536,6 +5689,18 @@ Campaign: ${campaign?.name || campaignId}
                                                                                 onClick={async () => {
                                                                                     const dt = new Date(`${callbackDate}T${callbackTime}`);
                                                                                     dt.setMinutes(dt.getMinutes() + 15);
+                                                                                    if (isRestrictedCallbackOnly) {
+                                                                                        const maxAllowedDateTime = new Date();
+                                                                                        maxAllowedDateTime.setHours(23, 59, 59, 999);
+                                                                                        maxAllowedDateTime.setDate(maxAllowedDateTime.getDate() + 3);
+                                                                                        if (dt > maxAllowedDateTime) {
+                                                                                            showWarning(
+                                                                                                "You cannot schedule a callback more than 3 days ahead for a lead assigned to another agent.",
+                                                                                                "Callback Limit Exceeded"
+                                                                                            );
+                                                                                            return;
+                                                                                        }
+                                                                                    }
                                                                                     const newDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
                                                                                     const newTime = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
                                                                                     
@@ -5617,6 +5782,7 @@ Campaign: ${campaign?.name || campaignId}
                                                     )}
                                                 </button>
                                            </div>
+                                        </div>
                                         </div>
                                     </div>
                             

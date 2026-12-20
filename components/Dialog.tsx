@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export interface DialogOptions {
   title?: string;
@@ -9,6 +9,7 @@ export interface DialogOptions {
   confirmText?: string;
   cancelText?: string;
   showCancel?: boolean;
+  autoCloseMs?: number;
 }
 
 interface DialogProps extends DialogOptions {
@@ -27,7 +28,24 @@ export default function Dialog({
   confirmText = 'OK',
   cancelText = 'Cancel',
   showCancel = false,
+  autoCloseMs,
 }: DialogProps) {
+  const timerKey = `${isOpen}-${autoCloseMs ?? 0}-${title ?? ''}-${message}`;
+  const totalSeconds =
+    isOpen && autoCloseMs && autoCloseMs > 0 ? Math.ceil(autoCloseMs / 1000) : null;
+  const [countdownState, setCountdownState] = useState<{ key: string; remaining: number } | null>(null);
+  const remainingSeconds =
+    totalSeconds === null
+      ? null
+      : countdownState?.key === timerKey
+        ? countdownState.remaining
+        : totalSeconds;
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -39,6 +57,27 @@ export default function Dialog({
       document.body.style.overflow = 'unset';
     };
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !autoCloseMs || autoCloseMs <= 0) {
+      return;
+    }
+
+    const startTime = Date.now();
+    const interval = setInterval(() => {
+      const left = Math.max(0, Math.ceil((autoCloseMs - (Date.now() - startTime)) / 1000));
+      setCountdownState({ key: timerKey, remaining: left });
+    }, 250);
+
+    const timeout = setTimeout(() => {
+      onCloseRef.current();
+    }, autoCloseMs);
+
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, [isOpen, autoCloseMs, timerKey]);
 
   if (!isOpen) return null;
 
@@ -118,6 +157,7 @@ export default function Dialog({
             zIndex: 9999,
             animation: 'slideUp 0.3s ease-out',
             position: 'relative',
+            overflow: 'hidden',
           }}
           onClick={(e) => e.stopPropagation()}
         >
@@ -132,6 +172,7 @@ export default function Dialog({
           >
             {/* Icon */}
             <div
+              className="flex items-center justify-center"
               style={{
                 width: '48px',
                 height: '48px',
@@ -146,7 +187,9 @@ export default function Dialog({
                 flexShrink: 0,
               }}
             >
-              {typeStyles.icon}
+              <span className="flex items-center justify-center leading-none">
+                {typeStyles.icon}
+              </span>
             </div>
 
             {/* Title and Message */}
@@ -237,13 +280,46 @@ export default function Dialog({
                 e.currentTarget.style.opacity = '1';
               }}
             >
-              {confirmText}
+              {remainingSeconds !== null && remainingSeconds > 0
+                ? `${confirmText} (${remainingSeconds}s)`
+                : confirmText}
             </button>
           </div>
+
+          {/* Auto-close Progress Bar */}
+          {autoCloseMs && autoCloseMs > 0 && (
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: '4px',
+                backgroundColor: 'rgba(0, 0, 0, 0.06)',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  backgroundColor: typeStyles.iconBg,
+                  animation: `shrinkBar ${autoCloseMs}ms linear forwards`,
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
 
       <style jsx>{`
+        @keyframes shrinkBar {
+          from {
+            width: 100%;
+          }
+          to {
+            width: 0%;
+          }
+        }
+
         @keyframes fadeIn {
           from {
             opacity: 0;

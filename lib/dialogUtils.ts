@@ -2,12 +2,25 @@
  * Dialog utility functions to replace console messages with dialog boxes
  */
 
-export const showDialog = (message: string, type: 'success' | 'error' | 'info' | 'warning' = 'info', title?: string) => {
-  if (typeof window !== 'undefined' && (window as any).showDialog) {
-    (window as any).showDialog({
+import type { DialogOptions } from '../components/Dialog';
+
+type WindowWithDialog = Window & {
+  showDialog?: (options: DialogOptions) => void;
+};
+
+export const showDialog = (
+  message: string,
+  type: 'success' | 'error' | 'info' | 'warning' = 'info',
+  title?: string,
+  autoCloseMs?: number
+) => {
+  const win = typeof window !== 'undefined' ? (window as WindowWithDialog) : null;
+  if (win?.showDialog) {
+    win.showDialog({
       message,
       title: title || (type === 'error' ? 'Error' : type === 'success' ? 'Success' : type === 'warning' ? 'Warning' : 'Information'),
       type,
+      autoCloseMs,
     });
   } else {
     // Fallback to console if dialog is not available
@@ -16,20 +29,20 @@ export const showDialog = (message: string, type: 'success' | 'error' | 'info' |
 };
 
 // Convenience functions
-export const showSuccess = (message: string, title?: string) => {
-  showDialog(message, 'success', title);
+export const showSuccess = (message: string, title?: string, autoCloseMs?: number) => {
+  showDialog(message, 'success', title, autoCloseMs);
 };
 
-export const showError = (message: string, title?: string) => {
-  showDialog(message, 'error', title);
+export const showError = (message: string, title?: string, autoCloseMs?: number) => {
+  showDialog(message, 'error', title, autoCloseMs);
 };
 
-export const showInfo = (message: string, title?: string) => {
-  showDialog(message, 'info', title);
+export const showInfo = (message: string, title?: string, autoCloseMs?: number) => {
+  showDialog(message, 'info', title, autoCloseMs);
 };
 
-export const showWarning = (message: string, title?: string) => {
-  showDialog(message, 'warning', title);
+export const showWarning = (message: string, title?: string, autoCloseMs?: number) => {
+  showDialog(message, 'warning', title, autoCloseMs);
 };
 
 /**

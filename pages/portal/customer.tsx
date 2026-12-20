@@ -2,6 +2,8 @@ import React, { useEffect, useState, useMemo, memo, useCallback } from "react";
 import { useRouter } from "next/router";
 import Head from "next/head";
 import { useUser } from "@/components/AppLayout";
+import { useSession } from "@/context/SessionContext";
+import { showWarning } from "@/lib/dialogUtils";
 import { supabase } from "@/lib/supabase";
 import { logSystemEvent, estimateSize } from "@/lib/monitoring";
 import ImportCustomersModal from "@/components/ImportCustomersModal";
@@ -43,6 +45,7 @@ const CustomerTableRow = memo(({
   permissionFlags,
   dataSource,
   onToggleSelect,
+  onOpenLead,
   onViewDetails,
   onDeleteCustomer,
   formatDate,
@@ -52,13 +55,17 @@ const CustomerTableRow = memo(({
   permissionFlags: any;
   dataSource: "live" | "rejected" | "closed";
   onToggleSelect: (id: string, checked: boolean) => void;
+  onOpenLead: (customer: Customer) => void;
   onViewDetails: (customer: Customer) => void;
   onDeleteCustomer: (customer: Customer) => void;
   formatDate: (dateString: string | null | undefined) => string;
 }) => {
   return (
-    <tr className="group hover:bg-indigo-50/30 transition-all cursor-pointer border-b border-gray-50/50 last:border-0">
-      <td className="px-4 py-4">
+    <tr
+      onClick={() => onOpenLead(customer)}
+      className="group hover:bg-indigo-50/30 transition-all cursor-pointer border-b border-gray-50/50 last:border-0"
+    >
+      <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
         {permissionFlags.isCheckBoxVisible && (
           <div className="flex items-center justify-center">
             <input
@@ -194,10 +201,13 @@ const CustomerTableRow = memo(({
           </span>
         </div>
       </td>
-      <td className="px-4 py-4 text-right">
+      <td className="px-4 py-4 text-right" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-end gap-2">
           <button
-            onClick={() => onViewDetails(customer)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onViewDetails(customer);
+            }}
             className="text-purple-600 hover:text-purple-700 transition-colors p-1.5 hover:bg-purple-50 rounded"
             title="View Details"
           >
@@ -207,7 +217,10 @@ const CustomerTableRow = memo(({
             <button
               className="text-red-600 hover:text-red-700 transition-colors p-1.5 hover:bg-red-50 rounded"
               title="Delete"
-              onClick={() => onDeleteCustomer(customer)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteCustomer(customer);
+              }}
             >
               <i className="fi flex fi-rr-trash text-sm"></i>
             </button>
@@ -221,6 +234,7 @@ const CustomerTableRow = memo(({
 export default function Customer() {
   const router = useRouter();
   const { user, mounted: userLoaded } = useUser();
+  const { startManualLock } = useSession();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -1791,6 +1805,30 @@ export default function Customer() {
     });
   }, []);
 
+  const handleOpenLeadManually = useCallback(
+    (customer: Customer) => {
+      if (!customer?.campaign_id || !customer?.id) {
+        showWarning("This lead is not linked to any campaign.", "Cannot Open Lead", 3000);
+        return;
+      }
+
+      if (user?.uid) {
+        startManualLock({
+          id: "manual-" + Date.now(),
+          user_id: user.uid,
+          campaign_id: customer.campaign_id,
+          customer_id: customer.id,
+          status: "active",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        });
+      }
+
+      router.push(`/portal/campaign/${customer.campaign_id}/${customer.id}?isManual=true`);
+    },
+    [user?.uid, startManualLock, router]
+  );
+
   const handleViewCustomerDetails = useCallback((customer: Customer) => {
     setSelectedCustomer(customer);
     setShowCustomerDetailsModal(true);
@@ -2988,6 +3026,7 @@ export default function Customer() {
                                   permissionFlags={permissionFlags}
                                   dataSource={dataSource}
                                   onToggleSelect={handleToggleSelect}
+                                  onOpenLead={handleOpenLeadManually}
                                   onViewDetails={handleViewCustomerDetails}
                                   onDeleteCustomer={handleDeleteCustomerSingle}
                                   formatDate={formatDate}
@@ -3001,7 +3040,8 @@ export default function Customer() {
                       {filteredCustomers.map((customer, index) => (
                         <div
                           key={`${customer.id || 'cust'}-${index}`}
-                          className="relative bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
+                          onClick={() => handleOpenLeadManually(customer)}
+                          className="relative bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md hover:border-indigo-300 transition-all cursor-pointer"
                         >
                           {/* Action Buttons - Top Right Corner */}
                           <div className="absolute top-2 right-2 flex items-center gap-1 z-10">
