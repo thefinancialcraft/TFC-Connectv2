@@ -5177,7 +5177,17 @@ Campaign: ${campaign?.name || campaignId}
                                                             <button
                                                                 key={item}
                                                                 onClick={() => {
-                                                                    if (item === 'Not Contactable' && disposition !== 'Not Contactable') {
+                                                                    const isCallbackLead =
+                                                                        ['callback', 'call back', 'follow up', 'followup'].includes(
+                                                                            String(customer?.disposition || '').trim().toLowerCase()
+                                                                        ) ||
+                                                                        String(customer?.status || '').trim().toLowerCase() === 'followup';
+
+                                                                    if (
+                                                                        item === 'Not Contactable' &&
+                                                                        disposition !== 'Not Contactable' &&
+                                                                        isCallbackLead
+                                                                    ) {
                                                                         showWarning(
                                                                             "Marking Not Contactable will release lead ownership.",
                                                                             "Ownership Warning",
