@@ -19,7 +19,8 @@ interface Pipeline {
 export default function FollowUp() {
   const router = useRouter();
   const { user } = useUser();
-  const { allSessions, startManualLock } = useSession();
+  const { allSessions, activeCallMeta, startManualLock } = useSession();
+  const hasActiveCall = Boolean(activeCallMeta);
   const {
     loading,
     error,
@@ -958,8 +959,17 @@ export default function FollowUp() {
                                         <td className="px-4 py-4 text-right">
                                             <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
                                                 <button 
-                                                    onClick={() => handleManualLeadOpen(lead.campaign_id, lead.id)}
-                                                    className="inline-flex items-center gap-2 px-4 py-1.5 bg-[#4b33e8] text-white rounded-lg text-[10px] font-bold shadow-md hover:bg-[#3f2bc2] transition-colors"
+                                                    disabled={hasActiveCall}
+                                                    title={hasActiveCall ? "Finish active call first" : "Call customer"}
+                                                    onClick={() => {
+                                                        if (hasActiveCall) return;
+                                                        handleManualLeadOpen(lead.campaign_id, lead.id);
+                                                    }}
+                                                    className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-[10px] font-bold transition-colors ${
+                                                        hasActiveCall
+                                                            ? "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
+                                                            : "bg-[#4b33e8] text-white shadow-md hover:bg-[#3f2bc2]"
+                                                    }`}
                                                 >
                                                     <i className="fi fi-rr-phone-call text-xs"></i>
                                                     <span>Call</span>
@@ -1082,9 +1092,16 @@ export default function FollowUp() {
                                                                 {formatDate(lead.next_called_at)}
                                                             </span>
                                                             <button 
-                                                                className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center group-hover:scale-110 transition-transform shadow-indigo-100 shadow-sm"
+                                                                disabled={hasActiveCall}
+                                                                title={hasActiveCall ? "Finish active call first" : "Call customer"}
+                                                                className={`w-5 h-5 rounded-full flex items-center justify-center transition-transform ${
+                                                                    hasActiveCall
+                                                                        ? "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
+                                                                        : "bg-indigo-600 text-white group-hover:scale-110 shadow-indigo-100 shadow-sm"
+                                                                }`}
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
+                                                                    if (hasActiveCall) return;
                                                                     handleManualLeadOpen(lead.campaign_id, lead.id);
                                                                 }}
                                                             >

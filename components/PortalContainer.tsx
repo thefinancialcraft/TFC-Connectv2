@@ -4,6 +4,7 @@ import AppLayout from "./AppLayout";
 import GlobalCallHandler from "./GlobalCallHandler";
 import { useRouter } from "next/router";
 import CallReminderOverlay from "./CallReminderOverlay";
+import ActiveCallFloatingWindow from "./ActiveCallFloatingWindow";
 import LogPip from "./LogPip";
 import { SessionProvider } from '../context/SessionContext';
 
@@ -26,7 +27,8 @@ export default function PortalContainer({ children }: { children: React.ReactNod
   const hideGlobalHeader =
     isMinimal ||
     router.pathname === '/portal/dashboard_v2' ||
-    router.pathname === '/portal/spreadsheets/[id]';
+    router.pathname === '/portal/spreadsheets/[id]' ||
+    router.pathname === '/portal/boards/[id]';
 
   return (
     <UserProvider>
@@ -35,6 +37,7 @@ export default function PortalContainer({ children }: { children: React.ReactNod
           {children}
           <GlobalCallHandler />
           <CallReminderOverlay />
+          <ActiveCallFloatingWindow />
           <LogPip />
         </AppLayout>
       </SessionProvider>

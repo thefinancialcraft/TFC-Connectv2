@@ -123,3 +123,80 @@ body::-webkit-scrollbar {
 .univer-custom-ribbon-host [data-u-comp="ribbon-header-menu"] {
   display: none !important;
 }
+
+/* Boards Workspace (BlockNote + Excalidraw) clean container overrides */
+.board-doc-pane .bn-container {
+  height: 100%;
+  background: #ffffff;
+}
+
+.board-doc-pane .bn-default-styles,
+.board-doc-pane .bn-editor {
+  font-size: 13.5px;
+}
+
+.board-doc-pane .bn-editor {
+  padding-inline: 36px;
+  padding-top: 20px;
+  padding-bottom: 64px;
+  min-height: 100%;
+}
+
+.board-doc-pane .bn-block-outer {
+  line-height: 1.5;
+}
+
+.board-doc-pane .bn-block-content {
+  padding: 2px 0;
+}
+
+.board-doc-pane [data-content-type="heading"] {
+  --level: 1.55em;
+  padding-top: 10px;
+}
+
+.board-doc-pane [data-content-type="heading"][data-level="2"] {
+  --level: 1.3em;
+}
+
+.board-doc-pane [data-content-type="heading"][data-level="3"] {
+  --level: 1.12em;
+}
+
+.board-doc-pane [data-content-type="heading"][data-level="4"] {
+  --level: 1em;
+}
+
+.board-doc-pane [data-content-type="heading"][data-level="5"] {
+  --level: 0.92em;
+}
+
+.board-doc-pane [data-content-type="heading"][data-level="6"] {
+  --level: 0.85em;
+}
+
+.board-doc-pane [data-prev-level="1"] {
+  --prev-level: 1.55em;
+}
+
+.board-doc-pane [data-prev-level="2"] {
+  --prev-level: 1.3em;
+}
+
+.board-doc-pane [data-prev-level="3"] {
+  --prev-level: 1.12em;
+}
+
+.board-doc-pane .bn-toggle-add-block-button {
+  font-size: 13.5px;
+}
+
+.board-doc-pane .bn-file-block-content-wrapper:has(.board-pdf-inline-card) {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.board-canvas-pane .excalidraw {
+  width: 100%;
+  height: 100%;
+}

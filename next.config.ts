@@ -36,6 +36,10 @@ const nextConfig: NextConfig = {
       { source: '/instagram-dm/:path*', destination: '/portal/instagram-dm/:path*' },
       { source: '/spreadsheets', destination: '/portal/spreadsheets' },
       { source: '/spreadsheets/:path*', destination: '/portal/spreadsheets/:path*' },
+      { source: '/boards', destination: '/portal/boards' },
+      { source: '/boards/:path*', destination: '/portal/boards/:path*' },
+      { source: '/sketchbook', destination: '/portal/boards' },
+      { source: '/sketchbook/:path*', destination: '/portal/boards/:path*' },
       { source: '/webhook/:orgId/:webhookId*', destination: '/api/webhook/:orgId/:webhookId*' },
       { source: '/webhook/org/:id*', destination: '/api/webhook/org/:id*' },
       // Reverse Proxy Supabase to mask supabase.co domain in browser

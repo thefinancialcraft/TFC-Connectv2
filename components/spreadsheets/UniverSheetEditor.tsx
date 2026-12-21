@@ -29,6 +29,7 @@ import {
 
 interface CallPopupExtraProps {
   callMeta: CallCellMeta;
+  disabled?: boolean;
   onHoverStart: () => void;
   onHoverEnd: () => void;
   onCall: (meta: CallCellMeta) => void;
@@ -53,6 +54,7 @@ function TfcCellCallPopup(props: UniverCanvasPopupProps) {
     >
       <button
         type="button"
+        disabled={extra.disabled}
         onMouseDown={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -60,10 +62,19 @@ function TfcCellCallPopup(props: UniverCanvasPopupProps) {
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
+          if (extra.disabled) return;
           extra.onCall(extra.callMeta);
         }}
-        title={`Call ${extra.callMeta.customerName} (${extra.callMeta.maskedPhone})`}
-        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+        title={
+          extra.disabled
+            ? "Finish active call first"
+            : `Call ${extra.callMeta.customerName} (${extra.callMeta.maskedPhone})`
+        }
+        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors whitespace-nowrap ${
+          extra.disabled
+            ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+            : "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+        }`}
       >
         <PhoneCall className="w-3 h-3 shrink-0" />
         <span>Call</span>
@@ -97,6 +108,7 @@ export interface UniverSheetEditorProps {
   onRibbonTabsChange?: (tabs: RibbonTabItem[], activeTab: string) => void;
   onEditorReady?: (handle: UniverSheetEditorHandle | null) => void;
   onCallCustomer?: (meta: CallCellMeta) => void;
+  isCallDisabled?: boolean;
   onDirty: () => void;
   onSaveSnapshot: (snapshot: Record<string, unknown>) => Promise<void> | void;
 }
@@ -110,6 +122,7 @@ export default function UniverSheetEditor({
   onRibbonTabsChange,
   onEditorReady,
   onCallCustomer,
+  isCallDisabled = false,
   onDirty,
   onSaveSnapshot,
 }: UniverSheetEditorProps) {
@@ -123,6 +136,7 @@ export default function UniverSheetEditor({
   const onRibbonTabsChangeRef = useRef(onRibbonTabsChange);
   const onEditorReadyRef = useRef(onEditorReady);
   const onCallCustomerRef = useRef(onCallCustomer);
+  const isCallDisabledRef = useRef(isCallDisabled);
   const initialDataRef = useRef(initialWorkbookData);
   const titleRef = useRef(title);
 
@@ -145,6 +159,10 @@ export default function UniverSheetEditor({
   useEffect(() => {
     onCallCustomerRef.current = onCallCustomer;
   }, [onCallCustomer]);
+
+  useEffect(() => {
+    isCallDisabledRef.current = isCallDisabled;
+  }, [isCallDisabled]);
 
   useEffect(() => {
     if (activeRibbonTab && ribbonServiceRef.current) {
@@ -392,6 +410,7 @@ export default function UniverSheetEditor({
               offset: [-2, 0],
               extraProps: {
                 callMeta,
+                disabled: isCallDisabledRef.current,
                 onHoverStart: () => {
                   isPointerOnPopup = true;
                   if (hidePopupTimer) {

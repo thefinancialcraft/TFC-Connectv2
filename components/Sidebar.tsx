@@ -213,12 +213,12 @@ const Sidebar = memo(function Sidebar({
       // Default to agent if designation is missing or specifically 'agent'
       const isAgent = designation === 'agent' || !designation;
       if (isAgent) {
-        return ['/dashboard', '/campaign', '/activity', '/followup', '/customer', '/spreadsheets'].includes(path);
+        return ['/dashboard', '/campaign', '/activity', '/followup', '/customer', '/spreadsheets', '/boards', '/sketchbook'].includes(path);
       }
 
       const isManager = ['manager', 'team_leader'].includes(designation);
       if (isManager) {
-        return ['/dashboard', '/campaign', '/activity', '/followup', '/team', '/customer', '/spreadsheets'].includes(path);
+        return ['/dashboard', '/campaign', '/activity', '/followup', '/team', '/customer', '/spreadsheets', '/boards', '/sketchbook'].includes(path);
       }
 
       return false;
@@ -262,7 +262,10 @@ const Sidebar = memo(function Sidebar({
       <nav className="flex-1 px-4 pt-6 pb-3 space-y-0.5 overflow-y-auto" suppressHydrationWarning>
         {navItems.length > 0 ? (
           navItems.map((item) => {
-            const isOnPath = router.pathname.startsWith(item.path) || router.pathname.startsWith('/portal' + item.path);
+            const isOnPath =
+              router.pathname.startsWith(item.path) ||
+              router.pathname.startsWith('/portal' + item.path) ||
+              (item.path === '/sketchbook' && router.pathname.startsWith('/portal/boards'));
             const isExactDashboard = (item.path === '/dashboard') && (router.pathname === '/dashboard' || router.pathname === '/portal/dashboard');
             const isActive = item.path === '/dashboard' ? isExactDashboard : (isOnPath || activeNav === item.path);
 

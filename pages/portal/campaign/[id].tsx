@@ -79,7 +79,8 @@ export default function CampaignDetails() {
     const { id } = router.query;
 
     const { user, loading: authLoading, mounted: userMounted } = useUser();
-    const { startManualLock } = useSession();
+    const { startManualLock, activeCallMeta } = useSession();
+    const hasActiveCall = Boolean(activeCallMeta);
     
     // Permission Flags using the global user
     const isLevel1User = user?.isClient === true && (user?.designation?.toLowerCase() === 'agent' || !user?.designation);
@@ -1247,7 +1248,10 @@ export default function CampaignDetails() {
                                                               </div>
                                                          </div>
                                                          <button 
+                                                             disabled={hasActiveCall}
+                                                             title={hasActiveCall ? "Finish active call first" : "Open lead to call"}
                                                              onClick={() => {
+                                                                 if (hasActiveCall) return;
                                                                  if (id && item.customer_id && user?.uid) {
                                                                      try {
                                                                          const previewData = item.customers ? { ...item.customers, id: item.customer_id } : item;
@@ -1256,7 +1260,11 @@ export default function CampaignDetails() {
                                                                      startManualLock({ id: "manual-" + Date.now(), user_id: user.uid, campaign_id: String(id), customer_id: item.customer_id, status: "active", created_at: new Date().toISOString(), updated_at: new Date().toISOString() });                                                                      router.push(`/portal/campaign/${id}/${item.customer_id}?isManual=true`);
                                                                  }
                                                              }}
-                                                             className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-gray-400 hover:bg-[#4b33e8] hover:text-white transition-all shadow-sm group-hover/item:scale-110 active:scale-95 border border-gray-100"
+                                                             className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all border ${
+                                                                 hasActiveCall
+                                                                     ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed shadow-none"
+                                                                     : "bg-white text-gray-400 hover:bg-[#4b33e8] hover:text-white shadow-sm group-hover/item:scale-110 active:scale-95 border-gray-100"
+                                                             }`}
                                                          >
                                                              <i className="fi flex fi-rr-phone-call text-[10px]"></i>
                                                          </button>
@@ -1316,7 +1324,10 @@ export default function CampaignDetails() {
                                                               </div>
                                                          </div>
                                                          <button 
+                                                             disabled={hasActiveCall}
+                                                             title={hasActiveCall ? "Finish active call first" : "Open lead to call"}
                                                              onClick={() => {
+                                                                 if (hasActiveCall) return;
                                                                  if (id && item.id && user?.uid) {
                                                                      try {
                                                                          sessionStorage.setItem(`tfc_lead_preview_${item.id}`, JSON.stringify(item));
@@ -1333,7 +1344,11 @@ export default function CampaignDetails() {
                                                                      router.push(`/portal/campaign/${id}/${item.id}?isManual=true`);
                                                                  }
                                                              }}
-                                                             className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-red-400 hover:bg-red-500 hover:text-white transition-all shadow-sm group-hover/item:scale-110 active:scale-95 border border-red-100"
+                                                             className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all border ${
+                                                                 hasActiveCall
+                                                                     ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed shadow-none"
+                                                                     : "bg-white text-red-400 hover:bg-red-500 hover:text-white shadow-sm group-hover/item:scale-110 active:scale-95 border-red-100"
+                                                             }`}
                                                          >
                                                              <i className="fi flex fi-rr-phone-call text-[10px]"></i>
                                                          </button>
@@ -1393,7 +1408,10 @@ export default function CampaignDetails() {
                                                               </div>
                                                          </div>
                                                          <button 
+                                                             disabled={hasActiveCall}
+                                                             title={hasActiveCall ? "Finish active call first" : "Open lead to call"}
                                                              onClick={() => {
+                                                                 if (hasActiveCall) return;
                                                                  if (id && item.id && user?.uid) {
                                                                      try {
                                                                          sessionStorage.setItem(`tfc_lead_preview_${item.id}`, JSON.stringify(item));
@@ -1410,7 +1428,11 @@ export default function CampaignDetails() {
                                                                      router.push(`/portal/campaign/${id}/${item.id}?isManual=true`);
                                                                  }
                                                              }}
-                                                             className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-blue-400 hover:bg-blue-500 hover:text-white transition-all shadow-sm group-hover/item:scale-110 active:scale-95 border border-blue-100"
+                                                             className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all border ${
+                                                                 hasActiveCall
+                                                                     ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed shadow-none"
+                                                                     : "bg-white text-blue-400 hover:bg-blue-500 hover:text-white shadow-sm group-hover/item:scale-110 active:scale-95 border-blue-100"
+                                                             }`}
                                                          >
                                                              <i className="fi flex fi-rr-phone-call text-[10px]"></i>
                                                          </button>
@@ -1470,7 +1492,10 @@ export default function CampaignDetails() {
                                                              </div>
                                                          </div>
                                                          <button 
+                                                             disabled={hasActiveCall}
+                                                             title={hasActiveCall ? "Finish active call first" : "Open lead to call"}
                                                              onClick={() => {
+                                                                 if (hasActiveCall) return;
                                                                  if (id && item.id && user?.uid) {
                                                                      try {
                                                                          sessionStorage.setItem(`tfc_lead_preview_${item.id}`, JSON.stringify(item));
@@ -1487,7 +1512,11 @@ export default function CampaignDetails() {
                                                                      router.push(`/portal/campaign/${id}/${item.id}?isManual=true`);
                                                                  }
                                                              }}
-                                                             className="w-8 h-8 rounded-lg bg-white flex items-center justify-center text-teal-400 hover:bg-teal-500 hover:text-white transition-all shadow-sm group-hover/item:scale-110 active:scale-95 border border-teal-100"
+                                                             className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all border ${
+                                                                 hasActiveCall
+                                                                     ? "bg-gray-100 text-gray-300 border-gray-200 cursor-not-allowed shadow-none"
+                                                                     : "bg-white text-teal-400 hover:bg-teal-500 hover:text-white shadow-sm group-hover/item:scale-110 active:scale-95 border-teal-100"
+                                                             }`}
                                                          >
                                                              <i className="fi flex fi-rr-phone-call text-[10px]"></i>
                                                          </button>

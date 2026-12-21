@@ -50,7 +50,7 @@ export default function SpreadsheetEditorPage() {
   const { id } = router.query;
   const spreadsheetId = typeof id === "string" ? id : null;
   const { user, mounted } = useUser();
-  const { startManualLock } = useSession();
+  const { startManualLock, activeCallMeta } = useSession();
 
   const [record, setRecord] = useState<AgentSpreadsheetRecord | null>(null);
   const [titleInput, setTitleInput] = useState("");
@@ -518,6 +518,7 @@ export default function SpreadsheetEditorPage() {
             onRibbonTabsChange={handleRibbonTabsChange}
             onEditorReady={handleEditorReady}
             onCallCustomer={handleCallCustomerFromSheet}
+            isCallDisabled={Boolean(activeCallMeta)}
             onDirty={handleDirty}
             onSaveSnapshot={handleSaveSnapshot}
           />

@@ -1,14 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
-  CalendarClock,
   Check,
-  CheckSquare,
+  CornerDownLeft,
+  Hash,
   Loader2,
   Phone,
   Search,
-  Square,
-  X,
+  User,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { decryptPhone, formatMaskedPhone } from "@/lib/phoneUtils";
@@ -256,6 +255,7 @@ export default function FollowUpInsertModal({
   const [includeHeaders, setIncludeHeaders] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Load agent's follow-up buckets and follow-up leads when opened
   useEffect(() => {
@@ -477,7 +477,7 @@ export default function FollowUpInsertModal({
     });
   };
 
-  const handleConfirmInsert = () => {
+  const handleConfirmInsert = useCallback(() => {
     if (selectedFieldsOrdered.length === 0) return;
     try {
       localStorage.setItem(
@@ -488,7 +488,18 @@ export default function FollowUpInsertModal({
       // ignore
     }
     onInsert(selectedFieldsOrdered, includeHeaders);
-  };
+  }, [selectedFieldsOrdered, includeHeaders, onInsert]);
+
+  // Keep keyboard-highlighted row visible inside scroll container
+  useEffect(() => {
+    if (!isOpen || step !== 1) return;
+    const container = listContainerRef.current;
+    if (!container) return;
+    const activeEl = container.querySelector<HTMLElement>(
+      `[data-palette-idx="${highlightedIdx}"]`
+    );
+    activeEl?.scrollIntoView({ block: "nearest" });
+  }, [isOpen, step, highlightedIdx]);
 
   // Handle Escape / Enter keyboard shortcuts inside modal
   useEffect(() => {
@@ -517,12 +528,20 @@ export default function FollowUpInsertModal({
           const chosen = filteredLeads[highlightedIdx] || filteredLeads[0];
           if (chosen) handleSelectLead(chosen);
         }
+        return;
+      }
+
+      if (step === 2 && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        if (selectedFieldsOrdered.length > 0) {
+          handleConfirmInsert();
+        }
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, step, filteredLeads, highlightedIdx, onClose]);
+  }, [isOpen, step, filteredLeads, highlightedIdx, onClose, selectedFieldsOrdered, handleConfirmInsert]);
 
   if (!isOpen) return null;
 
@@ -530,237 +549,239 @@ export default function FollowUpInsertModal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] bg-black/25 flex items-start justify-center pt-[10vh] px-4 pb-6"
       onClick={onClose}
     >
       <div
-        className="bg-white border border-gray-200 rounded-2xl w-full max-w-xl max-h-[82vh] flex flex-col overflow-hidden"
+        className="bg-white rounded-xl w-full max-w-[600px] max-h-[72vh] flex flex-col overflow-hidden border border-black/[0.08] shadow-[0_16px_64px_rgba(15,23,42,0.18),0_2px_8px_rgba(15,23,42,0.06)]"
         onClick={(e) => e.stopPropagation()}
       >
         {step === 1 ? (
           <>
-            {/* Popup 1 Header */}
-            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-[#4b33e8]/10 text-[#4b33e8] flex items-center justify-center shrink-0">
-                  <CalendarClock className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h2
-                    className="text-sm font-bold text-[#263238] truncate"
-                    style={{ fontFamily: "'Poppins', sans-serif" }}
-                  >
-                    Insert Follow-Up Lead
-                  </h2>
-                  <p className="text-[11px] text-gray-500">
-                    Starting at cell{" "}
-                    <span className="font-mono font-bold text-[#4b33e8]">{targetCell.a1}</span>
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 cursor-pointer"
+            {/* Notion-style Top Search Bar */}
+            <div className="h-[48px] px-3.5 border-b border-gray-100 flex items-center gap-2.5 shrink-0">
+              <Search className="w-4 h-4 text-gray-400 shrink-0" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setHighlightedIdx(0);
+                }}
+                placeholder="Search follow-up customer by name or number..."
+                className="flex-1 min-w-0 bg-transparent text-[14px] text-[#37352f] placeholder:text-gray-400 focus:outline-none"
+              />
+              <span
+                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-gray-100 text-[11px] font-mono font-medium text-gray-500 shrink-0"
+                title={`Will fill starting at cell ${targetCell.a1}`}
               >
-                <X className="w-4 h-4" />
-              </button>
+                <Hash className="w-2.5 h-2.5 text-gray-400" />
+                {targetCell.a1}
+              </span>
             </div>
 
-            {/* Search Input */}
-            <div className="px-5 pt-4 pb-3 space-y-3 border-b border-gray-100">
-              <div className="relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setHighlightedIdx(0);
-                  }}
-                  placeholder="Enter customer number or customer name..."
-                  className="w-full pl-10 pr-4 py-2.5 text-sm text-gray-800 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:bg-white focus:border-[#4b33e8]"
-                />
-              </div>
-
-              {/* Follow-Up Bucket Filter Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {buckets.map((bucket) => {
-                  const isActive = activeBucket === bucket.id;
-                  return (
-                    <button
-                      key={bucket.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveBucket(bucket.id);
-                        setHighlightedIdx(0);
-                      }}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                        isActive
-                          ? "bg-[#4b33e8] text-white"
-                          : "bg-gray-100 text-gray-600 hover:bg-gray-200/80"
+            {/* Notion-style Compact Bucket Filter Strip */}
+            <div className="px-3 py-1.5 border-b border-gray-100 flex items-center gap-1 overflow-x-auto shrink-0 bg-[#fbfbfa]">
+              {buckets.map((bucket) => {
+                const isActive = activeBucket === bucket.id;
+                return (
+                  <button
+                    key={bucket.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveBucket(bucket.id);
+                      setHighlightedIdx(0);
+                    }}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                      isActive
+                        ? "bg-[#4b33e8]/10 text-[#4b33e8]"
+                        : "text-gray-500 hover:bg-gray-200/60 hover:text-[#37352f]"
+                    }`}
+                  >
+                    {bucket.label}
+                    <span
+                      className={`ml-1 text-[10px] ${
+                        isActive ? "text-[#4b33e8]/70" : "text-gray-400"
                       }`}
                     >
-                      {bucket.label}{" "}
-                      <span className={isActive ? "text-indigo-200" : "text-gray-400"}>
-                        ({bucket.count})
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                      {bucket.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Filtered Follow-Up List */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-1.5 min-h-[240px]">
+            {/* Notion-style Compact Command List */}
+            <div
+              ref={listContainerRef}
+              className="flex-1 overflow-y-auto px-1.5 py-1.5 min-h-[220px]"
+            >
               {loading ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-2 text-gray-500">
-                  <Loader2 className="w-6 h-6 text-[#4b33e8] animate-spin" />
-                  <p className="text-xs font-medium">Loading your follow-up buckets...</p>
+                <div className="py-12 flex flex-col items-center justify-center gap-2 text-gray-400">
+                  <Loader2 className="w-4 h-4 text-[#4b33e8] animate-spin" />
+                  <p className="text-xs">Loading follow-up buckets...</p>
                 </div>
               ) : filteredLeads.length === 0 ? (
                 <div className="py-12 text-center px-4">
-                  <p className="text-sm font-semibold text-gray-700 mb-1">
-                    No matching follow-up leads
-                  </p>
-                  <p className="text-xs text-gray-400">
-                    Try another customer name, phone number, or bucket filter.
+                  <p className="text-[13px] font-medium text-[#37352f]">No matching follow-ups</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    Try searching a customer name, number, or switch bucket filter.
                   </p>
                 </div>
               ) : (
-                filteredLeads.map((lead, idx) => {
-                  const isHighlighted = idx === highlightedIdx;
-                  return (
-                    <button
-                      key={lead.id}
-                      type="button"
-                      onMouseEnter={() => setHighlightedIdx(idx)}
-                      onClick={() => handleSelectLead(lead)}
-                      className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
-                        isHighlighted
-                          ? "bg-indigo-50/70 border-[#4b33e8]/40"
-                          : "bg-white border-gray-100 hover:border-gray-200"
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-semibold text-[#263238] truncate">
-                            {lead.customer_name || "Unnamed Customer"}
-                          </span>
-                          {lead.sub_disposition && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-semibold">
-                              {lead.sub_disposition}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-3 mt-1 text-xs text-gray-500 flex-wrap">
-                          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-700 font-medium">
-                            <Phone className="w-3 h-3" />
-                            {lead.maskedPhone}
-                          </span>
-                          {lead.campaign_name && (
-                            <span className="text-[11px] text-indigo-600 font-medium truncate max-w-[160px]">
-                              {lead.campaign_name}
-                            </span>
-                          )}
-                        </div>
-                      </div>
+                <>
+                  <div className="px-2.5 pt-1 pb-1.5 text-[11px] font-medium text-gray-400 flex items-center justify-between">
+                    <span>Follow-up leads</span>
+                    <span>{filteredLeads.length}</span>
+                  </div>
+                  <div className="space-y-0.5">
+                    {filteredLeads.map((lead, idx) => {
+                      const isHighlighted = idx === highlightedIdx;
+                      return (
+                        <button
+                          key={lead.id}
+                          data-palette-idx={idx}
+                          type="button"
+                          onMouseEnter={() => setHighlightedIdx(idx)}
+                          onClick={() => handleSelectLead(lead)}
+                          className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                            isHighlighted ? "bg-[#f2f1ee]" : "bg-transparent hover:bg-[#f7f6f3]"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <User
+                              className={`w-4 h-4 shrink-0 ${
+                                isHighlighted ? "text-[#37352f]" : "text-gray-400"
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="text-[13px] font-medium text-[#37352f] truncate">
+                                  {lead.customer_name || "Unnamed Customer"}
+                                </span>
+                                <span className="text-gray-300 text-xs shrink-0">·</span>
+                                <span className="font-mono text-[11.5px] text-gray-500 shrink-0">
+                                  {lead.maskedPhone}
+                                </span>
+                              </div>
+                              {(lead.campaign_name || lead.sub_disposition) && (
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-gray-400 truncate">
+                                  {lead.sub_disposition && (
+                                    <span className="text-gray-500 truncate">
+                                      {lead.sub_disposition}
+                                    </span>
+                                  )}
+                                  {lead.sub_disposition && lead.campaign_name && (
+                                    <span className="text-gray-300">/</span>
+                                  )}
+                                  {lead.campaign_name && (
+                                    <span className="truncate">{lead.campaign_name}</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
 
-                      {lead.next_called_at && (
-                        <div className="text-right shrink-0">
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${
-                              lead.isOverdue
-                                ? "bg-red-50 text-red-600"
-                                : "bg-gray-100 text-gray-600"
-                            }`}
-                          >
-                            {formatDateTime(lead.next_called_at)}
-                          </span>
-                        </div>
-                      )}
-                    </button>
-                  );
-                })
+                          <div className="flex items-center gap-2 shrink-0">
+                            {lead.next_called_at && (
+                              <span
+                                className={`text-[11px] whitespace-nowrap ${
+                                  lead.isOverdue ? "text-rose-500 font-medium" : "text-gray-400"
+                                }`}
+                              >
+                                {formatDateTime(lead.next_called_at)}
+                              </span>
+                            )}
+                            {isHighlighted && (
+                              <CornerDownLeft className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </div>
 
-            <div className="px-5 py-2.5 border-t border-gray-100 bg-gray-50/70 flex items-center justify-between text-[11px] text-gray-400">
-              <span>Use ↑ ↓ and Enter to select</span>
-              <span>Esc to close</span>
+            {/* Notion-style Subtle Keyboard Hints Footer */}
+            <div className="h-[34px] px-3.5 border-t border-gray-100 bg-[#fbfbfa] flex items-center justify-between text-[11px] text-gray-400 shrink-0">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="px-1 py-0.5 text-[10px] font-sans bg-white border border-gray-200 rounded text-gray-500">
+                    ↑↓
+                  </kbd>
+                  <span>Navigate</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="px-1 py-0.5 text-[10px] font-sans bg-white border border-gray-200 rounded text-gray-500">
+                    ↵
+                  </kbd>
+                  <span>Select</span>
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1 py-0.5 text-[10px] font-sans bg-white border border-gray-200 rounded text-gray-500">
+                  Esc
+                </kbd>
+                <span>Close</span>
+              </span>
             </div>
           </>
         ) : (
           <>
-            {/* Popup 2 Header */}
-            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
+            {/* Notion-style Drill-down Bar (Step 2) */}
+            <div className="h-[48px] px-3 border-b border-gray-100 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <button
                   type="button"
                   onClick={() => {
                     setStep(1);
                     setTimeout(() => searchInputRef.current?.focus(), 40);
                   }}
-                  className="p-1.5 rounded-lg text-gray-500 hover:text-[#263238] hover:bg-gray-100 shrink-0 cursor-pointer"
-                  title="Back to follow-up list"
+                  className="p-1 flex items-center justify-center rounded-md text-gray-400 hover:text-[#37352f] hover:bg-gray-100 shrink-0 cursor-pointer transition-colors"
+                  title="Back to follow-ups"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
-                <div className="min-w-0">
-                  <h2
-                    className="text-sm font-bold text-[#263238] truncate"
-                    style={{ fontFamily: "'Poppins', sans-serif" }}
-                  >
-                    {selectedLead?.customer_name || "Customer Details"}
-                  </h2>
-                  <p className="text-[11px] text-gray-500 flex items-center gap-2">
-                    <span className="font-mono text-emerald-700 font-medium">
-                      {selectedLead?.maskedPhone}
-                    </span>
-                    <span>•</span>
-                    <span>
-                      Fill from{" "}
-                      <span className="font-mono font-bold text-[#4b33e8]">{targetCell.a1}</span>
-                    </span>
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Select All / Clear + Header Row Option */}
-            <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between gap-3 flex-wrap bg-gray-50/50">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedKeys(availableFields.map((f) => f.key))}
-                  className="text-[11px] font-semibold text-[#4b33e8] hover:underline cursor-pointer"
-                >
-                  Select All
-                </button>
-                <span className="text-gray-300">|</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedKeys([])}
-                  className="text-[11px] font-semibold text-gray-500 hover:text-gray-800 cursor-pointer"
-                >
-                  Clear
-                </button>
-                <span className="text-[11px] text-gray-400 ml-1">
-                  ({selectedFieldsOrdered.length} selected)
+                <span className="text-[13.5px] font-medium text-[#37352f] truncate">
+                  {selectedLead?.customer_name || "Customer Details"}
+                </span>
+                <span className="text-gray-300 text-xs shrink-0">·</span>
+                <span className="font-mono text-[11.5px] text-gray-500 shrink-0">
+                  {selectedLead?.maskedPhone}
                 </span>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer select-none">
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-gray-100 text-[11px] font-mono font-medium text-gray-500 shrink-0">
+                <Hash className="w-2.5 h-2.5 text-gray-400" />
+                {targetCell.a1}
+              </span>
+            </div>
+
+            {/* Compact Selection Toolbar */}
+            <div className="px-3.5 py-1.5 border-b border-gray-100 bg-[#fbfbfa] flex items-center justify-between gap-3 flex-wrap shrink-0">
+              <div className="flex items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setSelectedKeys(availableFields.map((f) => f.key))}
+                  className="font-medium text-[#4b33e8] hover:underline cursor-pointer"
+                >
+                  Select all
+                </button>
+                <span className="text-gray-300">·</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedKeys([])}
+                  className="font-medium text-gray-500 hover:text-[#37352f] cursor-pointer"
+                >
+                  Clear
+                </button>
+                <span className="text-gray-400">({selectedFieldsOrdered.length})</span>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 text-[11.5px] text-gray-600 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={includeHeaders}
@@ -768,102 +789,120 @@ export default function FollowUpInsertModal({
                   className="w-3.5 h-3.5 rounded border-gray-300 text-[#4b33e8] focus:ring-[#4b33e8] cursor-pointer"
                 />
                 <span>
-                  {targetCell.row === 0
-                    ? "Include column headers (Row 1)"
-                    : "Include column headers above"}
+                  {targetCell.row === 0 ? "Header row (Row 1)" : "Include headers above"}
                 </span>
               </label>
             </div>
 
-            {/* Fields Checkbox Grid */}
-            <div className="flex-1 overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {availableFields.map((field) => {
-                const isChecked = selectedKeys.includes(field.key);
-                const isPhoneField = field.key === "phone_no";
-                return (
-                  <button
-                    key={field.key}
-                    type="button"
-                    onClick={() => toggleFieldKey(field.key)}
-                    className={`text-left p-3 rounded-xl border transition-all flex items-start gap-2.5 cursor-pointer ${
-                      isChecked
-                        ? "bg-indigo-50/60 border-[#4b33e8]/50"
-                        : "bg-white border-gray-200 hover:border-gray-300"
-                    }`}
-                  >
-                    <span
-                      className={`mt-0.5 shrink-0 ${
-                        isChecked ? "text-[#4b33e8]" : "text-gray-300"
+            {/* Notion-style Property List */}
+            <div className="flex-1 overflow-y-auto px-1.5 py-1.5 min-h-[180px]">
+              <div className="px-2.5 pt-1 pb-1.5 text-[11px] font-medium text-gray-400">
+                Select columns to insert
+              </div>
+              <div className="space-y-0.5">
+                {availableFields.map((field) => {
+                  const isChecked = selectedKeys.includes(field.key);
+                  const isPhoneField = field.key === "phone_no";
+                  return (
+                    <button
+                      key={field.key}
+                      type="button"
+                      onClick={() => toggleFieldKey(field.key)}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-2.5 cursor-pointer ${
+                        isChecked
+                          ? "bg-[#f2f1ee] hover:bg-[#eceae5]"
+                          : "bg-transparent hover:bg-[#f7f6f3]"
                       }`}
                     >
-                      {isChecked ? (
-                        <CheckSquare className="w-4 h-4" />
-                      ) : (
-                        <Square className="w-4 h-4" />
-                      )}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[11px] font-bold text-gray-600 uppercase tracking-wide truncate">
-                          {field.label}
-                        </span>
-                        {isPhoneField && field.callMeta && (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-semibold shrink-0">
-                            <Phone className="w-2.5 h-2.5" />
-                            Hover Call
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs font-medium text-[#263238] truncate mt-0.5" title={field.value}>
+                      <span
+                        className={`w-4 h-4 rounded flex items-center justify-center shrink-0 transition-colors ${
+                          isChecked
+                            ? "bg-[#4b33e8] text-white"
+                            : "border border-gray-300 bg-white"
+                        }`}
+                      >
+                        {isChecked && <Check className="w-3 h-3 stroke-[2.5]" />}
+                      </span>
+
+                      <span className="text-[12.5px] font-medium text-[#37352f] w-[140px] shrink-0 truncate">
+                        {field.label}
+                      </span>
+
+                      <span
+                        className="text-[12px] text-gray-500 flex-1 min-w-0 truncate"
+                        title={field.value}
+                      >
                         {field.value}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+                      </span>
+
+                      {isPhoneField && field.callMeta && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-medium shrink-0">
+                          <Phone className="w-2.5 h-2.5" />
+                          Hover Call
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Live Cell Preview Strip */}
+            {/* Compact Cell Fill Preview Strip */}
             {selectedFieldsOrdered.length > 0 && (
-              <div className="px-5 py-2.5 border-t border-gray-100 bg-gray-50/70">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                  Cell Fill Preview
-                </p>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                  {selectedFieldsOrdered.map((f, idx) => {
-                    const cellRef = `${colIndexToLetters(targetCell.col + idx)}${previewRowNum}`;
-                    return (
-                      <span
-                        key={f.key}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-gray-200 text-[11px] whitespace-nowrap"
-                      >
-                        <span className="font-mono font-bold text-[#4b33e8]">{cellRef}</span>
-                        <span className="text-gray-700 max-w-[110px] truncate">{f.value}</span>
-                      </span>
-                    );
-                  })}
-                </div>
+              <div className="px-3.5 py-2 border-t border-gray-100 bg-[#fbfbfa] flex items-center gap-1.5 overflow-x-auto shrink-0">
+                <span className="text-[10.5px] font-medium text-gray-400 shrink-0 mr-0.5">
+                  Preview:
+                </span>
+                {selectedFieldsOrdered.map((f, idx) => {
+                  const cellRef = `${colIndexToLetters(targetCell.col + idx)}${previewRowNum}`;
+                  return (
+                    <span
+                      key={f.key}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-gray-200/80 text-[11px] whitespace-nowrap"
+                    >
+                      <span className="font-mono font-semibold text-[#4b33e8]">{cellRef}</span>
+                      <span className="text-gray-600 max-w-[100px] truncate">{f.value}</span>
+                    </span>
+                  );
+                })}
               </div>
             )}
 
-            {/* Footer Actions */}
-            <div className="px-5 py-3.5 border-t border-gray-100 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={selectedFieldsOrdered.length === 0}
-                onClick={handleConfirmInsert}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4b33e8] hover:bg-[#3b25c9] text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>Insert {selectedFieldsOrdered.length} Columns</span>
-              </button>
+            {/* Notion-style Action Footer */}
+            <div className="h-[42px] px-3.5 border-t border-gray-100 bg-white flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-3 text-[11px] text-gray-400">
+                <span className="inline-flex items-center gap-1">
+                  <kbd className="px-1 py-0.5 text-[10px] font-sans bg-gray-50 border border-gray-200 rounded text-gray-500">
+                    Esc
+                  </kbd>
+                  <span>Back</span>
+                </span>
+                <span className="hidden sm:inline-flex items-center gap-1">
+                  <kbd className="px-1 py-0.5 text-[10px] font-sans bg-gray-50 border border-gray-200 rounded text-gray-500">
+                    Ctrl ↵
+                  </kbd>
+                  <span>Insert</span>
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-2.5 py-1 rounded-md text-[12px] font-medium text-gray-500 hover:bg-gray-100 hover:text-[#37352f] cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedFieldsOrdered.length === 0}
+                  onClick={handleConfirmInsert}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#4b33e8] hover:bg-[#3b25c9] text-white text-[12px] font-medium transition-colors disabled:opacity-40 cursor-pointer"
+                >
+                  <span>Insert {selectedFieldsOrdered.length}</span>
+                  <CornerDownLeft className="w-3 h-3" />
+                </button>
+              </div>
             </div>
           </>
         )}

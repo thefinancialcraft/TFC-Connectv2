@@ -56,6 +56,12 @@ export const NAV_ITEMS: NavItemType[] = [
     adminOnly: false,
   },
   {
+    name: "Sketchbook",
+    path: "/sketchbook",
+    icon: "fi-rr-layout-fluid",
+    adminOnly: false,
+  },
+  {
     name: "Organization",
     path: "/organization",
     icon: "fi-rr-building",

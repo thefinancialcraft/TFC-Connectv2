@@ -7,8 +7,6 @@ import {
   Search,
   Pencil,
   Trash2,
-  Clock,
-  Layers,
   LayoutGrid,
   List,
   ArrowUpRight,
@@ -286,14 +284,14 @@ export default function SpreadsheetsPage() {
               {filteredSpreadsheets.length === 1 ? "spreadsheet" : "spreadsheets"}
             </span>
 
-            <div className="flex items-center bg-gray-100 p-1 rounded-xl">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode("grid")}
-                className={`p-1.5 rounded-lg transition-colors shadow-none ${
+                className={`p-1.5 flex items-center justify-center bg-transparent border-0 shadow-none transition-colors cursor-pointer ${
                   viewMode === "grid"
-                    ? "bg-white text-[#4b33e8]"
-                    : "text-gray-500 hover:text-gray-800"
+                    ? "text-[#4b33e8]"
+                    : "text-gray-400 hover:text-gray-700"
                 }`}
                 title="Grid View"
               >
@@ -302,10 +300,10 @@ export default function SpreadsheetsPage() {
               <button
                 type="button"
                 onClick={() => setViewMode("list")}
-                className={`p-1.5 rounded-lg transition-colors shadow-none ${
+                className={`p-1.5 flex items-center justify-center bg-transparent border-0 shadow-none transition-colors cursor-pointer ${
                   viewMode === "list"
-                    ? "bg-white text-[#4b33e8]"
-                    : "text-gray-500 hover:text-gray-800"
+                    ? "text-[#4b33e8]"
+                    : "text-gray-400 hover:text-gray-700"
                 }`}
                 title="List View"
               >
@@ -321,10 +319,10 @@ export default function SpreadsheetsPage() {
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
-                className="bg-white border border-gray-200 rounded-2xl p-5 animate-pulse space-y-4"
+                className="bg-white border border-gray-200/90 rounded-xl overflow-hidden animate-pulse"
               >
-                <div className="w-11 h-11 rounded-xl bg-gray-100" />
-                <div className="space-y-2">
+                <div className="h-[112px] bg-gray-50 border-b border-gray-100" />
+                <div className="p-3.5 space-y-2">
                   <div className="h-4 bg-gray-100 rounded w-3/4" />
                   <div className="h-3 bg-gray-100 rounded w-1/2" />
                 </div>
@@ -363,25 +361,131 @@ export default function SpreadsheetsPage() {
           </div>
         ) : viewMode === "grid" ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filteredSpreadsheets.map((sheet) => (
-              <div
-                key={sheet.id}
-                onClick={() => router.push(`/spreadsheets/${sheet.id}`)}
-                className="group bg-white border border-gray-200 hover:border-[#4b33e8]/50 rounded-2xl p-5 transition-all cursor-pointer flex flex-col justify-between min-h-[172px]"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-4">
-                    <div className="text-emerald-600 flex items-center justify-center shrink-0">
-                      <FileSpreadsheet className="w-6 h-6" />
+            {filteredSpreadsheets.map((sheet) => {
+              const tabCount = sheet.sheet_count || 1;
+              return (
+                <div
+                  key={sheet.id}
+                  onClick={() => router.push(`/spreadsheets/${sheet.id}`)}
+                  className="group bg-white border border-gray-200/90 hover:border-[#4b33e8]/50 rounded-xl overflow-hidden transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex flex-col"
+                >
+                  {/* Mini Spreadsheet Sheet Preview */}
+                  <div className="relative h-[112px] bg-[#fafcfb] border-b border-gray-100 flex flex-col justify-between select-none overflow-hidden">
+                    <div className="flex-1 flex flex-col">
+                      {/* Column Headers A B C D */}
+                      <div className="grid grid-cols-[20px_1fr_1fr_1fr] bg-[#f3f6f4] border-b border-gray-200/70 text-[9px] font-mono text-gray-400">
+                        <div className="h-[18px] border-r border-gray-200/70" />
+                        <div className="h-[18px] border-r border-gray-200/70 flex items-center justify-center">
+                          A
+                        </div>
+                        <div className="h-[18px] border-r border-gray-200/70 flex items-center justify-center">
+                          B
+                        </div>
+                        <div className="h-[18px] flex items-center justify-center">
+                          C
+                        </div>
+                      </div>
+
+                      {/* Mini Grid Rows */}
+                      {[1, 2, 3].map((rowNum) => (
+                        <div
+                          key={rowNum}
+                          className="grid grid-cols-[20px_1fr_1fr_1fr] flex-1 border-b border-gray-100 last:border-b-0"
+                        >
+                          <div className="bg-[#f8faf9] border-r border-gray-200/60 flex items-center justify-center text-[8.5px] font-mono text-gray-400">
+                            {rowNum}
+                          </div>
+                          <div
+                            className={`border-r border-gray-100 px-2 flex items-center transition-colors ${
+                              rowNum === 1
+                                ? "bg-emerald-50/40 group-hover:bg-emerald-50/80 ring-inset group-hover:ring-1 group-hover:ring-emerald-400/70"
+                                : ""
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 rounded-full ${
+                                rowNum === 1
+                                  ? "w-10 bg-emerald-300/70"
+                                  : rowNum === 2
+                                  ? "w-12 bg-gray-200/80"
+                                  : "w-8 bg-gray-200/70"
+                              }`}
+                            />
+                          </div>
+                          <div className="border-r border-gray-100 px-2 flex items-center">
+                            <span
+                              className={`h-1.5 rounded-full ${
+                                rowNum === 1
+                                  ? "w-9 bg-gray-300/60"
+                                  : rowNum === 2
+                                  ? "w-7 bg-gray-200/70"
+                                  : "w-11 bg-gray-200/60"
+                              }`}
+                            />
+                          </div>
+                          <div className="px-2 flex items-center">
+                            <span
+                              className={`h-1.5 rounded-full ${
+                                rowNum === 1
+                                  ? "w-8 bg-gray-300/60"
+                                  : rowNum === 2
+                                  ? "w-10 bg-indigo-200/70"
+                                  : "w-6 bg-gray-200/60"
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      ))}
                     </div>
+
+                    {/* Mini Bottom Sheet Tab Bar */}
+                    <div className="h-[22px] bg-[#f4f6f5] border-t border-gray-200/70 px-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="px-2 py-0.5 bg-white border-t-2 border-t-emerald-500 border-x border-gray-200/70 rounded-t text-[9px] font-medium text-gray-600 leading-none">
+                          Sheet1
+                        </span>
+                        {tabCount > 1 && (
+                          <span className="text-[9px] font-medium text-gray-400 px-1">
+                            +{tabCount - 1}
+                          </span>
+                        )}
+                      </div>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#4b33e8] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
+                    </div>
+                  </div>
+
+                  {/* Clean Card Footer */}
+                  <div className="px-3.5 py-3 flex items-start justify-between gap-2 bg-white">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <div className="mt-0.5 text-emerald-600 flex items-center justify-center shrink-0">
+                        <FileSpreadsheet className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3
+                          className="text-[13.5px] font-semibold text-[#263238] group-hover:text-[#4b33e8] transition-colors truncate"
+                          style={{ fontFamily: "'Poppins', sans-serif" }}
+                          title={sheet.title}
+                        >
+                          {sheet.title}
+                        </h3>
+                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-gray-400">
+                          <span>
+                            {tabCount} {tabCount === 1 ? "sheet" : "sheets"}
+                          </span>
+                          <span>·</span>
+                          <span className="truncate">{formatRelativeTime(sheet.updated_at)}</span>
+                        </div>
+                      </div>
+                    </div>
+
                     <div
-                      className="flex items-center gap-1"
+                      className="flex items-center gap-1 shrink-0 pt-0.5"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
                         type="button"
                         onClick={(e) => handleOpenRename(sheet, e)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-[#4b33e8] hover:bg-indigo-50 transition-colors cursor-pointer"
+                        className="p-1 flex items-center justify-center bg-transparent border-0 shadow-none text-gray-400 hover:text-[#4b33e8] transition-colors cursor-pointer"
                         title="Rename"
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -392,35 +496,16 @@ export default function SpreadsheetsPage() {
                           e.stopPropagation();
                           setDeletingSheet(sheet);
                         }}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                        className="p-1 flex items-center justify-center bg-transparent border-0 shadow-none text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
                         title="Delete"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
-
-                  <h3
-                    className="text-sm font-bold text-[#263238] group-hover:text-[#4b33e8] transition-colors truncate mb-1"
-                    style={{ fontFamily: "'Poppins', sans-serif" }}
-                    title={sheet.title}
-                  >
-                    {sheet.title}
-                  </h3>
                 </div>
-
-                <div className="pt-3 mt-4 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
-                  <span className="inline-flex items-center gap-1">
-                    <Layers className="w-3.5 h-3.5 text-gray-400" />
-                    {sheet.sheet_count || 1} {sheet.sheet_count === 1 ? "tab" : "tabs"}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-gray-400" />
-                    {formatRelativeTime(sheet.updated_at)}
-                  </span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">

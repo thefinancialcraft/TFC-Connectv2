@@ -32,7 +32,8 @@ const DancingDots = ({ dotColor = "bg-white" }: { dotColor?: string }) => (
 export default function CallingPage() {
     const router = useRouter();
     const { id: campaignId, customerId } = router.query;
-    const { currentSession: globalHotSession, allSessions } = useSession();
+    const { currentSession: globalHotSession, activeCallMeta, allSessions, clearActiveCallForCustomer, refreshSessions } = useSession();
+    const isAnotherCallActive = Boolean(activeCallMeta && String(activeCallMeta.customerId) !== String(customerId || ""));
     const { user: authUser } = useUser();
 
     const handleLogoutClick = async () => {
@@ -2354,19 +2355,29 @@ useEffect(() => {
     if (isApiUpdatingRef.current) return;
     
     const currentCustomerId = String(customerId || "");
-    
-    // Find if there's a session for the lead we are CURRENTLY viewing
-    // This allows the UI to stay 'active' even if we are manually inspecting while another lead is 'Hot'
-    const thisLeadSession = allSessions.find(s => String(s.customer_id) === currentCustomerId);
-    
-    // We prioritize the globalHotSession if we are NOT manually locked, 
-    // but if we are manually on THIS page, we use thisLeadSession to drive the buttons/timer.
-    const sessionToProcess = thisLeadSession || globalHotSession;
+    if (!currentCustomerId) return;
+
+    const matchesCurrentLead = (
+        s: { is_manual?: boolean; manual_customer_id?: string | null; customer_id?: string | null } | null | undefined
+    ) => {
+        if (!s) return false;
+        const effectiveCustId = s.is_manual
+            ? (s.manual_customer_id || s.customer_id)
+            : s.customer_id;
+        return String(effectiveCustId || "") === currentCustomerId;
+    };
+
+    // ONLY bind a session that actually belongs to the lead currently open on this page.
+    // Never bleed another lead's active/pending call state into a manually opened follow-up lead.
+    const thisLeadSession = allSessions.find(matchesCurrentLead);
+    const sessionToProcess = thisLeadSession || (matchesCurrentLead(globalHotSession) ? globalHotSession : null);
 
     if (!sessionToProcess) {
         setIsCalling(false);
+        setIsEndingCall(false);
         setPostCall(false);
         setCallDuration(0);
+        setCallStartTime(null);
         return;
     }
 
@@ -2653,6 +2664,16 @@ useEffect(() => {
     };
 
     const handleStartCall = async () => {
+        if (activeCallMeta && String(activeCallMeta.customerId) !== String(customerId || "")) {
+            showWarning(
+                activeCallMeta.status === "active"
+                    ? `You already have an active call with ${activeCallMeta.customerName}. Return to that call and disconnect it before dialing another lead.`
+                    : `Disposition is pending for ${activeCallMeta.customerName}. Please return to that lead and submit disposition first.`,
+                activeCallMeta.status === "active" ? "Active Call in Progress" : "Disposition Pending"
+            );
+            return;
+        }
+
         const callInitiatedAt = Date.now();
         if (isPlacingCallRef.current || isPlacingCall || isCalling || (callInitiatedAt - lastCallPlacedAtRef.current < 2500)) {
             console.warn('⚠️ [Click-to-Call] Blocked duplicate call initiation attempt');
@@ -3820,6 +3841,9 @@ Campaign: ${campaign?.name || campaignId}
                                    terminate: true 
                                })
                             });
+                            SmartfloSessionStore.setActiveSessionId(null);
+                            clearActiveCallForCustomer(String(customerId || ""));
+                            void refreshSessions();
 
                             // Find another session to redirect to
                             const { data: otherSessions } = await supabase
@@ -3842,6 +3866,10 @@ Campaign: ${campaign?.name || campaignId}
                         } else {
                             // Scenario 1: Authorized Manual Interrupt -> RESTORE Primary Lead Context
                             if (preservedCampaignId && preservedCustomerId) {
+                                const restoredStatus =
+                                    String(preservedCustomerId) === String(customerId || "")
+                                        ? "assigned"
+                                        : (preservedStatus || "assigned");
                                 await fetch("/api/auth/update-call-session", {
                                     method: "POST",
                                     headers: {
@@ -3851,22 +3879,31 @@ Campaign: ${campaign?.name || campaignId}
                                     body: JSON.stringify({
                                         campaign_id: preservedCampaignId,
                                         customer_id: preservedCustomerId,
-                                        status: preservedStatus || 'assigned',
+                                        status: restoredStatus,
                                         manual_override: true 
                                     })
                                 });
+                                SmartfloSessionStore.setActiveSessionId(null);
+                                clearActiveCallForCustomer(String(customerId || ""));
+                                void refreshSessions();
                                 setIsManualMode(false);
                                 router.push(`/portal/campaign/${preservedCampaignId}/${preservedCustomerId}`);
                             } else {
-                                // Clear manual flags in DB
+                                // Clear manual flags & close session in DB so disposed call never re-triggers popup
                                 if (user?.uid && campaignId) {
                                     await supabase.from('call_sessions').update({
+                                        status: 'closed',
                                         is_manual: false,
                                         manual_campaign_id: null,
                                         manual_customer_id: null,
-                                        manual_status: null
+                                        manual_status: null,
+                                        call_start_at: null,
+                                        updated_at: new Date().toISOString()
                                     }).eq('user_id', user.uid).eq('campaign_id', campaignId);
                                 }
+                                SmartfloSessionStore.setActiveSessionId(null);
+                                clearActiveCallForCustomer(String(customerId || ""));
+                                void refreshSessions();
                                 setIsManualMode(false);
                                 router.push(`/portal/campaign/${campaignId}`);
                             }
@@ -3907,6 +3944,9 @@ Campaign: ${campaign?.name || campaignId}
                                 });
                             }
                         } catch (e) { console.error(e); }
+                        SmartfloSessionStore.setActiveSessionId(null);
+                        clearActiveCallForCustomer(String(customerId || ""));
+                        void refreshSessions();
                         router.push(`/portal/campaign/${campaignId}`);
                         setSaving(false);
                         return;
@@ -3930,6 +3970,9 @@ Campaign: ${campaign?.name || campaignId}
                             call_start_at: null,
                             updated_at: new Date().toISOString()
                         }, { onConflict: 'user_id,campaign_id' });
+                        SmartfloSessionStore.setActiveSessionId(null);
+                        clearActiveCallForCustomer(String(customerId || ""));
+                        void refreshSessions();
                         
                         setLocalCallingStatus(null);
                         setIsAssigning(true);
@@ -3938,21 +3981,29 @@ Campaign: ${campaign?.name || campaignId}
                         fetchDailyStats();
                         return; 
                     } else {
-                        // Fallback
+                        // Fallback: close session so disposed call never keeps showing active/pending popup
                         if (user && user.uid && effectiveCampaignId) {
                             await supabase.from('call_sessions').update({
+                                status: 'closed',
                                 is_manual: false,
                                 manual_campaign_id: null,
                                 manual_customer_id: null,
                                 manual_status: null,
+                                call_start_at: null,
                                 updated_at: new Date().toISOString()
                             }).eq('user_id', user.uid).eq('campaign_id', effectiveCampaignId);
+                            SmartfloSessionStore.setActiveSessionId(null);
+                            clearActiveCallForCustomer(String(customerId || ""));
+                            void refreshSessions();
                             
                             setIsManualMode(false);
                             router.push({ pathname: `/portal/campaign/${effectiveCampaignId}`, query: {} });
                             setSaving(false);
                             return;
                         }
+                        SmartfloSessionStore.setActiveSessionId(null);
+                        clearActiveCallForCustomer(String(customerId || ""));
+                        void refreshSessions();
                         setIsManualMode(false);
                         setIsAssigning(true);
                         setAssignmentCountdown(3);
@@ -4824,9 +4875,10 @@ Campaign: ${campaign?.name || campaignId}
                                                                     {/* Slider Button (Grow) */}
                                                                     <div 
                                                                         ref={containerRef}
-                                                                        className={`relative h-[54px] flex-1 rounded-2xl bg-orange-100/50 overflow-hidden select-none touch-none shadow-inner border border-orange-200 group/slider ${isPlacingCall ? 'pointer-events-none' : ''}`}
+                                                                        title={isAnotherCallActive ? "Finish active call first" : undefined}
+                                                                        className={`relative h-[54px] flex-1 rounded-2xl bg-orange-100/50 overflow-hidden select-none touch-none shadow-inner border border-orange-200 group/slider ${isPlacingCall || isAnotherCallActive ? 'pointer-events-none opacity-60' : ''}`}
                                                                         onPointerDown={(e) => {
-                                                                            if (isPlacingCall) return;
+                                                                            if (isPlacingCall || isAnotherCallActive) return;
                                                                             setIsDragging(true);
                                                                             startXRef.current = e.clientX;
                                                                             hasMovedRef.current = false;
@@ -4920,19 +4972,31 @@ Campaign: ${campaign?.name || campaignId}
                                                                         {/* Draggable Button (Foreground) */}
                                                                         <div 
                                                                             ref={sliderHandleRef}
-                                                                            className={`absolute inset-0 w-full rounded-2xl flex items-center justify-center gap-3 will-change-transform z-10 transition-all bg-gradient-to-r from-orange-500 to-amber-600 ${
-                                                                                isWaitingForAgent || isPlacingCall 
-                                                                                    ? 'opacity-60 cursor-not-allowed shadow-none pointer-events-none' 
-                                                                                    : `shadow-lg shadow-orange-500/30 ${isDragging ? 'shadow-2xl brightness-110' : ''}`
+                                                                            className={`absolute inset-0 w-full rounded-2xl flex items-center justify-center gap-3 will-change-transform z-10 transition-all ${
+                                                                                isAnotherCallActive
+                                                                                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none pointer-events-none'
+                                                                                    : `bg-gradient-to-r from-orange-500 to-amber-600 ${
+                                                                                        isWaitingForAgent || isPlacingCall 
+                                                                                            ? 'opacity-60 cursor-not-allowed shadow-none pointer-events-none' 
+                                                                                            : `shadow-lg shadow-orange-500/30 ${isDragging ? 'shadow-2xl brightness-110' : ''}`
+                                                                                    }`
                                                                             }`}
                                                                             style={{ 
-                                                                                cursor: isWaitingForAgent || isPlacingCall ? 'not-allowed' : (isDragging ? 'grabbing' : 'grab')
+                                                                                cursor: isWaitingForAgent || isPlacingCall || isAnotherCallActive ? 'not-allowed' : (isDragging ? 'grabbing' : 'grab')
                                                                             }}
                                                                         >
                                                                             {isWaitingForAgent || isPlacingCall ? (
                                                                                 <div className="flex items-center justify-center">
                                                                                     <DancingDots dotColor="bg-white" />
                                                                                 </div>
+                                                                            ) : isAnotherCallActive ? (
+                                                                                <>
+                                                                                    <i className="fi flex fi-rr-phone-slash text-gray-500 text-base"></i>
+                                                                                    <div className="flex flex-col items-start leading-none">
+                                                                                        <span className="text-gray-600 font-black text-xs uppercase tracking-widest">Call Inactive</span>
+                                                                                        <span className="text-gray-500 font-bold text-[8px] uppercase tracking-tighter">Active call in progress</span>
+                                                                                    </div>
+                                                                                </>
                                                                             ) : (
                                                                                 <>
                                                                                     <i className="fi flex  fi-rr-phone-call text-white text-lg"></i>
@@ -4964,11 +5028,14 @@ Campaign: ${campaign?.name || campaignId}
                                                         <div className="grid grid-cols-[1fr_auto] gap-2">
                                                             <button 
                                                                 onClick={handleStartCall}
-                                                                disabled={isWaitingForAgent || isPlacingCall}
-                                                                className={`h-12 rounded-xl text-white font-black text-[11px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 group relative overflow-hidden bg-indigo-600 ${
-                                                                    isWaitingForAgent || isPlacingCall 
-                                                                        ? 'opacity-60 cursor-not-allowed shadow-none pointer-events-none' 
-                                                                        : 'hover:bg-indigo-700 shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 active:scale-95'
+                                                                disabled={isWaitingForAgent || isPlacingCall || isAnotherCallActive}
+                                                                title={isAnotherCallActive ? "Finish active call first" : undefined}
+                                                                className={`h-12 rounded-xl font-black text-[11px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 group relative overflow-hidden ${
+                                                                    isAnotherCallActive
+                                                                        ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none pointer-events-none'
+                                                                        : isWaitingForAgent || isPlacingCall 
+                                                                            ? 'bg-indigo-600 text-white opacity-60 cursor-not-allowed shadow-none pointer-events-none' 
+                                                                            : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 active:scale-95'
                                                                 }`}
                                                             >
                                                                 {isWaitingForAgent || isPlacingCall ? (
@@ -4978,9 +5045,9 @@ Campaign: ${campaign?.name || campaignId}
                                                                 ) : (
                                                                     <>
                                                                         <div className="w-6 h-6 rounded-lg flex items-center justify-center relative z-10 group-hover:shake">
-                                                                            <i className="fi flex  fi-rr-phone-call text-sm"></i>
+                                                                            <i className={`fi flex ${isAnotherCallActive ? 'fi-rr-phone-slash' : 'fi-rr-phone-call'} text-sm`}></i>
                                                                         </div>
-                                                                        <span className="relative z-10">Call Now</span>
+                                                                        <span className="relative z-10">{isAnotherCallActive ? 'Call Inactive' : 'Call Now'}</span>
                                                                     </>
                                                                 )}
                                                             </button>
@@ -5002,11 +5069,12 @@ Campaign: ${campaign?.name || campaignId}
                                                     <div className="grid grid-cols-2 gap-2 animate-in fade-in slide-in-from-bottom-2 duration-300">
                                                         <button 
                                                             onClick={handleStartCall}
-                                                            disabled={isPlacingCall}
-                                                            className={`h-10 rounded-lg font-bold text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 bg-indigo-50 border border-indigo-200 text-indigo-600 ${
-                                                                isPlacingCall 
-                                                                    ? 'opacity-60 cursor-not-allowed shadow-none pointer-events-none' 
-                                                                    : 'hover:bg-indigo-100'
+                                                            disabled={isPlacingCall || isAnotherCallActive}
+                                                            title={isAnotherCallActive ? "Finish active call first" : undefined}
+                                                            className={`h-10 rounded-lg font-bold text-[9px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
+                                                                isPlacingCall || isAnotherCallActive
+                                                                    ? 'bg-gray-100 border border-gray-200 text-gray-400 opacity-70 cursor-not-allowed shadow-none pointer-events-none' 
+                                                                    : 'bg-indigo-50 border border-indigo-200 text-indigo-600 hover:bg-indigo-100'
                                                             }`}
                                                         >
                                                             {isPlacingCall ? (
