@@ -118,3 +118,8 @@ body::-webkit-scrollbar {
 .snake-ring-spinner {
   animation: snakeRingSpin 1.1s linear infinite;
 }
+
+/* Hide Univer's default ribbon header tabs when bridged into custom spreadsheet header */
+.univer-custom-ribbon-host [data-u-comp="ribbon-header-menu"] {
+  display: none !important;
+}

@@ -25,11 +25,9 @@ import {
   CallCellMeta,
   countWorkbookSheets,
   InsertFieldSpec,
-} from "@/lib/spreadsheetTypes";
-import type {
   RibbonTabItem,
   UniverSheetEditorHandle,
-} from "@/components/spreadsheets/UniverSheetEditor";
+} from "@/lib/spreadsheetTypes";
 import FollowUpInsertModal from "@/components/spreadsheets/FollowUpInsertModal";
 
 const UniverSheetEditor = dynamic(

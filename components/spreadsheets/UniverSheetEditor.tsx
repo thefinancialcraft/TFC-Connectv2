@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useEffect, useRef } from "react";
 import { PhoneCall } from "lucide-react";
 import {
@@ -16,29 +18,14 @@ import {
 } from "@univerjs/presets";
 import "@univerjs/preset-sheets-core/lib/index.css";
 import {
-  ActiveCellCoords,
   CallCellMeta,
   colIndexToLetters,
   DEFAULT_A1_HINT_TEXT,
-  InsertFieldSpec,
+  maskSensitiveNumericValue,
+  RibbonTabItem,
+  sanitizeWorkbookSnapshot,
+  UniverSheetEditorHandle,
 } from "@/lib/spreadsheetTypes";
-
-export interface RibbonTabItem {
-  key: string;
-  label: string;
-}
-
-export interface InsertLeadRowParams {
-  startRow: number;
-  startCol: number;
-  includeHeaders: boolean;
-  fields: InsertFieldSpec[];
-}
-
-export interface UniverSheetEditorHandle {
-  getActiveCell: () => ActiveCellCoords;
-  insertLeadRow: (params: InsertLeadRowParams) => boolean;
-}
 
 interface CallPopupExtraProps {
   callMeta: CallCellMeta;
@@ -318,7 +305,9 @@ export default function UniverSheetEditor({
       try {
         const activeWorkbook = univerAPI.getActiveWorkbook();
         if (!activeWorkbook) return;
-        const snapshot = activeWorkbook.save() as unknown as Record<string, unknown>;
+        const snapshot = sanitizeWorkbookSnapshot(
+          activeWorkbook.save() as unknown as Record<string, unknown>
+        );
         if (snapshot) {
           onSaveSnapshotRef.current(snapshot);
         }
@@ -527,12 +516,82 @@ export default function UniverSheetEditor({
 
     onEditorReadyRef.current?.(handle);
 
+    let isApplyingSecurityMask = false;
+
     const commandDisposable = univerAPI.addEvent(
       univerAPI.Event.CommandExecuted,
       (event) => {
         if (isHydratingRef.current) return;
         if (event.type !== CommandType.MUTATION) return;
         if (!event.id || !event.id.startsWith("sheet.mutation.")) return;
+
+        // Live DLP masking: mask any 10–14 digit numeric cell value on edit or paste
+        if (!isApplyingSecurityMask && event.id === "sheet.mutation.set-range-values") {
+          const params = event.params as {
+            subUnitId?: string;
+            cellValue?: Record<
+              string,
+              Record<
+                string,
+                {
+                  v?: unknown;
+                  f?: unknown;
+                  p?: { body?: { dataStream?: string } };
+                } | null
+              >
+            >;
+          } | null;
+
+          const cellMatrix = params?.cellValue;
+          if (cellMatrix && typeof cellMatrix === "object") {
+            const cellsToMask: Array<{ row: number; col: number; maskedValue: string }> = [];
+
+            for (const [rKey, rowMap] of Object.entries(cellMatrix)) {
+              const rowIdx = Number(rKey);
+              if (!Number.isInteger(rowIdx) || !rowMap || typeof rowMap !== "object") continue;
+
+              for (const [cKey, cell] of Object.entries(rowMap)) {
+                const colIdx = Number(cKey);
+                if (!Number.isInteger(colIdx) || !cell || typeof cell !== "object" || cell.f) {
+                  continue;
+                }
+
+                let masked = maskSensitiveNumericValue(cell.v);
+                if (masked === null && typeof cell.p?.body?.dataStream === "string") {
+                  const cleanRich = cell.p.body.dataStream.replace(/[\r\n]+$/, "");
+                  masked = maskSensitiveNumericValue(cleanRich);
+                }
+
+                if (masked !== null) {
+                  cellsToMask.push({ row: rowIdx, col: colIdx, maskedValue: masked });
+                }
+              }
+            }
+
+            if (cellsToMask.length > 0) {
+              const targetSubUnitId = params?.subUnitId;
+              queueMicrotask(() => {
+                try {
+                  isApplyingSecurityMask = true;
+                  const activeWorkbook = univerAPI.getActiveWorkbook();
+                  const targetSheet = targetSubUnitId
+                    ? activeWorkbook?.getSheetBySheetId(targetSubUnitId)
+                    : activeWorkbook?.getActiveSheet();
+
+                  if (targetSheet) {
+                    for (const item of cellsToMask) {
+                      targetSheet.getRange(item.row, item.col, 1, 1).setValue(item.maskedValue);
+                    }
+                  }
+                } catch (err) {
+                  console.error("[UniverSheetEditor] Failed to mask sensitive cell value:", err);
+                } finally {
+                  isApplyingSecurityMask = false;
+                }
+              });
+            }
+          }
+        }
 
         scheduleSave(550);
       }
@@ -571,11 +630,6 @@ export default function UniverSheetEditor({
   return (
     <div className="univer-custom-ribbon-host w-full h-full relative bg-white">
       <div ref={containerRef} className="w-full h-full" />
-      <style jsx global>{`
-        .univer-custom-ribbon-host [data-u-comp="ribbon-header-menu"] {
-          display: none !important;
-        }
-      `}</style>
     </div>
   );
 }
