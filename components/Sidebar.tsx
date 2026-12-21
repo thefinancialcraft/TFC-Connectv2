@@ -213,12 +213,12 @@ const Sidebar = memo(function Sidebar({
       // Default to agent if designation is missing or specifically 'agent'
       const isAgent = designation === 'agent' || !designation;
       if (isAgent) {
-        return ['/dashboard', '/campaign', '/activity', '/followup', '/customer'].includes(path);
+        return ['/dashboard', '/campaign', '/activity', '/followup', '/customer', '/spreadsheets'].includes(path);
       }
 
       const isManager = ['manager', 'team_leader'].includes(designation);
       if (isManager) {
-        return ['/dashboard', '/campaign', '/activity', '/followup', '/team', '/customer'].includes(path);
+        return ['/dashboard', '/campaign', '/activity', '/followup', '/team', '/customer', '/spreadsheets'].includes(path);
       }
 
       return false;

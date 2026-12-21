@@ -23,7 +23,10 @@ export default function PortalContainer({ children }: { children: React.ReactNod
   ];
 
   const isMinimal = minimalPages.includes(router.pathname);
-  const hideGlobalHeader = isMinimal || router.pathname === '/portal/dashboard_v2';
+  const hideGlobalHeader =
+    isMinimal ||
+    router.pathname === '/portal/dashboard_v2' ||
+    router.pathname === '/portal/spreadsheets/[id]';
 
   return (
     <UserProvider>

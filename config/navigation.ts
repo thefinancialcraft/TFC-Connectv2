@@ -50,6 +50,12 @@ export const NAV_ITEMS: NavItemType[] = [
     adminOnly: false,
   },
   {
+    name: "Spreadsheets",
+    path: "/spreadsheets",
+    icon: "fi-rr-table-rows",
+    adminOnly: false,
+  },
+  {
     name: "Organization",
     path: "/organization",
     icon: "fi-rr-building",

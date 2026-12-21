@@ -34,6 +34,8 @@ const nextConfig: NextConfig = {
       { source: '/workflow/:path*', destination: '/portal/workflow/:path*' },
       { source: '/instagram-dm', destination: '/portal/instagram-dm' },
       { source: '/instagram-dm/:path*', destination: '/portal/instagram-dm/:path*' },
+      { source: '/spreadsheets', destination: '/portal/spreadsheets' },
+      { source: '/spreadsheets/:path*', destination: '/portal/spreadsheets/:path*' },
       { source: '/webhook/:orgId/:webhookId*', destination: '/api/webhook/:orgId/:webhookId*' },
       { source: '/webhook/org/:id*', destination: '/api/webhook/org/:id*' },
       // Reverse Proxy Supabase to mask supabase.co domain in browser

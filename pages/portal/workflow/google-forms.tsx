@@ -365,7 +365,7 @@ function onFormSubmit(e) {
     payload: JSON.stringify(payload),
     muteHttpExceptions: true
   };
-
+   
   try {
     var response = UrlFetchApp.fetch(webhookUrl, options);
     Logger.log("CRM Response (" + response.getResponseCode() + "): " + response.getContentText());
@@ -452,17 +452,15 @@ function setupFormTrigger() {
         {/* Banner Alert */}
         {bannerMessage && (
           <div
-            className={`p-3.5 rounded-xl text-xs font-medium flex items-center justify-between ${
-              bannerMessage.type === 'success'
+            className={`p-3.5 rounded-xl text-xs font-medium flex items-center justify-between ${bannerMessage.type === 'success'
                 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                 : 'bg-rose-50 text-rose-800 border border-rose-200'
-            }`}
+              }`}
           >
             <div className="flex items-center gap-2">
               <i
-                className={`fi flex ${
-                  bannerMessage.type === 'success' ? 'fi-rr-check-circle text-emerald-600' : 'fi-rr-exclamation text-rose-600'
-                }`}
+                className={`fi flex ${bannerMessage.type === 'success' ? 'fi-rr-check-circle text-emerald-600' : 'fi-rr-exclamation text-rose-600'
+                  }`}
               ></i>
               <span>{bannerMessage.text}</span>
             </div>
@@ -544,16 +542,14 @@ function setupFormTrigger() {
                       </div>
                       <button
                         onClick={() => handleToggleActive(wf)}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border flex items-center gap-1 transition-colors ${
-                          wf.is_active
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border flex items-center gap-1 transition-colors ${wf.is_active
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : 'bg-gray-100 text-gray-500 border-gray-200'
-                        }`}
+                          }`}
                       >
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            wf.is_active ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'
-                          }`}
+                          className={`w-1.5 h-1.5 rounded-full ${wf.is_active ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'
+                            }`}
                         ></span>
                         <span>{wf.is_active ? 'Active' : 'Paused'}</span>
                       </button>
@@ -584,8 +580,8 @@ function setupFormTrigger() {
                           {wf.expiry_mode === 'relative_days'
                             ? `+${wf.expiry_days} Days Expiry`
                             : wf.expiry_mode === 'column_value'
-                            ? `Col: ${wf.expiry_column}`
-                            : 'No Expiry'}
+                              ? `Col: ${wf.expiry_column}`
+                              : 'No Expiry'}
                         </span>
                       </div>
 
@@ -689,8 +685,8 @@ function setupFormTrigger() {
                     {loading && campaigns.length === 0
                       ? 'Loading active campaigns...'
                       : campaigns.length === 0
-                      ? 'No active campaigns found'
-                      : '-- Select Active Campaign --'}
+                        ? 'No active campaigns found'
+                        : '-- Select Active Campaign --'}
                   </option>
                   {campaigns.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -749,33 +745,30 @@ function setupFormTrigger() {
                   <button
                     type="button"
                     onClick={() => setExpiryMode('relative_days')}
-                    className={`py-1.5 px-2 rounded-lg text-xs font-medium border text-center transition-all ${
-                      expiryMode === 'relative_days'
+                    className={`py-1.5 px-2 rounded-lg text-xs font-medium border text-center transition-all ${expiryMode === 'relative_days'
                         ? 'bg-emerald-50 border-emerald-500 text-emerald-700 font-semibold'
                         : 'border-[#E2E8F0] bg-[#F8F9FA] text-[#787E9D]'
-                    }`}
+                      }`}
                   >
                     +X Days Expiry
                   </button>
                   <button
                     type="button"
                     onClick={() => setExpiryMode('column_value')}
-                    className={`py-1.5 px-2 rounded-lg text-xs font-medium border text-center transition-all ${
-                      expiryMode === 'column_value'
+                    className={`py-1.5 px-2 rounded-lg text-xs font-medium border text-center transition-all ${expiryMode === 'column_value'
                         ? 'bg-emerald-50 border-emerald-500 text-emerald-700 font-semibold'
                         : 'border-[#E2E8F0] bg-[#F8F9FA] text-[#787E9D]'
-                    }`}
+                      }`}
                   >
                     Form Date Column
                   </button>
                   <button
                     type="button"
                     onClick={() => setExpiryMode('none')}
-                    className={`py-1.5 px-2 rounded-lg text-xs font-medium border text-center transition-all ${
-                      expiryMode === 'none'
+                    className={`py-1.5 px-2 rounded-lg text-xs font-medium border text-center transition-all ${expiryMode === 'none'
                         ? 'bg-emerald-50 border-emerald-500 text-emerald-700 font-semibold'
                         : 'border-[#E2E8F0] bg-[#F8F9FA] text-[#787E9D]'
-                    }`}
+                      }`}
                   >
                     No Expiry
                   </button>
